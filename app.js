@@ -71,6 +71,74 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
  });
 })();
 
+/* 4) Weitere Fragen aus geprüften Daten der App: Kältemittel-Tabellen (NIST), Abläufe, Störungsfälle,
+      Werkzeug je Auftrag, Schaltzeichen, Einheiten (NIST SP 811). Quelle wird jeweils übernommen. */
+(() => {
+ const D = (de, en) => ({ de, en: en || de }), opt = (t, ok) => ({ t, ok }), add = o => POOL.push(o);
+ const nf = (x, l) => { const s = x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(2) : x.toFixed(3); return l === 'de' ? s.replace('.', ',') : s; };
+ const ND = x => D(`${nf(x, 'de')} bar`, `${nf(x, 'en')} bar`);
+ // NIST: Sättigungsdruck zu Temperatur und umgekehrt
+ Object.entries(KC.SAT).forEach(([f, d]) => {
+  const rows = d.res.filter(r => r[0] % 10 === 0 && r[0] >= -30 && r[0] <= 50);
+  rows.forEach((r, k) => {
+   const far = rows.filter(x => Math.abs(x[0] - r[0]) >= 20), other = Object.entries(KC.SAT).filter(([g]) => g !== f).map(([, v]) => v.res.find(x => x[0] === r[0])).filter(Boolean).filter(x => Math.abs(x[1] / r[1] - 1) > .25);
+   const ws = shuffle([...far.map(x => x[1]), ...other.map(x => x[1])]).filter((v, i, a) => a.indexOf(v) === i && Math.abs(v / r[1] - 1) > .2).slice(0, 2);
+   if (ws.length < 2) return;
+   add({ id: `n${f}${r[0]}`, lf: 6, gen: 'sat', q: D(`${KC.SATN[f]}: Welcher Sättigungsdruck (absolut) gehört zu ${r[0]} °C?`, `${f}: which saturation pressure (absolute) belongs to ${r[0]} °C?`), opts: [opt(ND(r[1]), true), ...ws.map(w => opt(ND(w), false))], why: D(`Laut NIST-Tabelle: ${nf(r[1], 'de')} bar absolut, also etwa ${nf(Math.max(0, r[1] - 1.013), 'de')} bar Überdruck.`, `NIST table: ${nf(r[1], 'en')} bar absolute, i.e. about ${nf(Math.max(0, r[1] - 1.013), 'en')} bar gauge.`), src: ['nist'] });
+   if (r[0] % 20 === 0 && r[1] > 1.6) {
+    const pe = r[1] - 1.01325, wt = shuffle(rows.filter(x => Math.abs(x[0] - r[0]) >= 15).map(x => x[0])).slice(0, 2);
+    add({ id: `m${f}${r[0]}`, lf: 10, gen: 'sat', q: D(`Anlage mit ${KC.SATN[f]}: Das Manometer zeigt ${nf(pe, 'de')} bar Überdruck. Welche Sättigungstemperatur gehört dazu?`, `System with ${f}: the gauge shows ${nf(pe, 'en')} bar gauge. Which saturation temperature belongs to it?`), opts: [opt(D(`${r[0]} °C`), true), ...wt.map(w => opt(D(`${w} °C`), false))], why: D(`Erst in Absolutdruck umrechnen: ${nf(pe, 'de')} + 1,013 ≈ ${nf(r[1], 'de')} bar. Laut NIST-Tabelle gehört dazu ${r[0]} °C.`, `First convert to absolute: ${nf(pe, 'en')} + 1.013 ≈ ${nf(r[1], 'en')} bar. The NIST table gives ${r[0]} °C.`), src: ['nist'] });
+   }
+  });
+  add({ id: `k${f}`, lf: 6, gen: 'sat', q: D(`Bei welcher Temperatur liegt der kritische Punkt von ${KC.SATN[f]}?`, `At what temperature is the critical point of ${f}?`), opts: shuffle([opt(D(`≈ ${Math.round(d.Tc)} °C`), true), ...shuffle(Object.entries(KC.SAT).filter(([g, v]) => g !== f && Math.abs(v.Tc - d.Tc) > 8).map(([, v]) => opt(D(`≈ ${Math.round(v.Tc)} °C`), false))).slice(0, 2)]), why: D(`NIST: ${String(d.Tc).replace('.', ',')} °C bei ${String(d.pc).replace('.', ',')} bar. Oberhalb davon kann das Kältemittel nicht mehr verflüssigt werden.`, `NIST: ${d.Tc} °C at ${d.pc} bar. Above it the refrigerant can no longer be condensed.`), src: ['nist'] });
+ });
+ // Abläufe: Was kommt als Nächstes?
+ const SEQLF = { inb: 10, loet: 2, evak: 10, fsr: 4, kuehl: 5, sich: 10, abp: 10 };
+ KC.SEQ.forEach(s => s.steps.forEach((st, i) => {
+  if (i >= s.steps.length - 1) return;
+  const ws = shuffle(s.steps.filter((x, j) => j !== i + 1 && j !== i)).slice(0, 2); if (ws.length < 2) return;
+  add({ id: `q${s.id}${i}`, lf: SEQLF[s.id] || 10, gen: 'seq', q: D(`Ablauf „${s.t.de}“: Was kommt direkt nach „${st.de}“?`, `Sequence “${s.t.en}”: what comes right after “${st.en}”?`), opts: [opt(s.steps[i + 1], true), ...ws.map(w => opt(w, false))], why: D(`Reihenfolge: ${s.steps.map((x, j) => `${j + 1}. ${x.de}`).join(' → ')}`, `Order: ${s.steps.map((x, j) => `${j + 1}. ${x.en}`).join(' → ')}`), src: s.src });
+ }));
+ // Störungsfälle: Ursache und Abhilfe
+ const lvl = v => ({ lo: ['niedrig', 'low'], ok: ['normal', 'normal'], hi: ['hoch', 'high'] })[v];
+ KC.SIM.forEach(c => {
+  const ab = KC.MEAS.filter(([m]) => c.meas[m].v !== 'ok').map(([m, , n]) => [`${n.de}: ${c.meas[m].t.de}`, `${n.en}: ${c.meas[m].t.en}`]);
+  const ctx = [`„${c.call.de}“ Saugdruck ${lvl(c.lp)[0]}, Hochdruck ${lvl(c.hp)[0]}${ab.length ? '; ' + ab.map(x => x[0]).join('; ') : ''}.`, `“${c.call.en}” Suction ${lvl(c.lp)[1]}, high pressure ${lvl(c.hp)[1]}${ab.length ? '; ' + ab.map(x => x[1]).join('; ') : ''}.`];
+  const others = shuffle(KC.SIM.filter(x => x.id !== c.id));
+  add({ id: `z${c.id}`, lf: 5, gen: 'sim', q: D(`${ctx[0]} Welche Ursache passt?`, `${ctx[1]} Which cause fits?`), opts: [opt(KC.DIAG[c.id], true), ...others.slice(0, 2).map(x => opt(KC.DIAG[x.id], false))], why: c.why, src: c.src });
+  add({ id: `y${c.id}`, lf: 5, gen: 'sim', q: D(`Diagnose: ${KC.DIAG[c.id].de}. Was ist die richtige Abhilfe?`, `Diagnosis: ${KC.DIAG[c.id].en}. What is the right remedy?`), opts: [opt(c.fix, true), ...others.slice(2, 4).map(x => opt(x.fix, false))], why: c.why, src: c.src });
+ });
+ // Werkzeug je Auftrag
+ const PLLF = { loet: 2, evak: 10, fuell: 10, leck: 10, elek: 3, rueck: 5 };
+ KC.PLAN.forEach(p => p.need.forEach((t, i) => {
+  const ws = shuffle(p.no).slice(0, 2);
+  add({ id: `w${p.id}${i}`, lf: PLLF[p.id] || 10, gen: 'plan', q: D(`Auftrag „${p.t.de}“: Was brauchst du dafür?`, `Job “${p.t.en}”: what do you need?`), opts: [opt(KC.TOOLS[t], true), ...ws.map(w => opt(KC.TOOLS[w], false))], why: p.note, src: p.src });
+ }));
+ // Schaltzeichen aus der Beschreibung erkennen
+ KC.SYM.forEach(s => {
+  const ws = shuffle(KC.SYM.filter(x => x.id !== s.id)).slice(0, 2);
+  add({ id: `x${s.id}`, lf: ['sks', 'sko', 'spu', 'thr'].includes(s.id) ? 9 : 3, gen: 'symb', q: D(`Welches Schaltzeichen ist das: ${s.h.de}`, `Which symbol is this: ${s.h.en}`), opts: [opt(s.n, true), ...ws.map(w => opt(w.n, false))], why: D(`${s.n.de} – nach EN 60617.`, `${s.n.en} – to EN 60617.`), src: s.src });
+ });
+ // Einheiten umrechnen (Faktoren aus NIST SP 811)
+ const U = [
+  [1, 'psi', 'bar', 0.06894757, [10, 30, 100, 150, 300]],
+  [6, 'Btu/h', 'W', 0.2930711, [5000, 9000, 12000, 18000, 24000]],
+  [7, 'inch (Zoll)', 'mm', 25.4, [0.25, 0.375, 0.5, 0.625, 0.875, 1.125]],
+  [1, 'kWh', 'MJ', 3.6, [1, 2, 5, 10]]
+ ];
+ U.forEach(([lf, a, b, k, vals]) => vals.forEach(v => {
+  const r = v * k, f = x => x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2), dd = x => f(x).replace('.', ',');
+  const ws = [r * 10, r / 10, v / k].filter(x => Math.abs(x / r - 1) > .3).slice(0, 2);
+  const va = String(v).replace('.', ',');
+  add({ id: `u${a}${v}`, lf, gen: 'unit', q: D(`Wie viel sind ${va} ${a} in ${b}?`, `How much is ${v} ${a} in ${b}?`), opts: [opt(D(`≈ ${dd(r)} ${b}`, `≈ ${f(r)} ${b}`), true), ...ws.map(w => opt(D(`≈ ${dd(w)} ${b}`, `≈ ${f(w)} ${b}`), false))], why: D(`1 ${a} = ${String(k).replace('.', ',')} ${b} → ${va} × ${String(k).replace('.', ',')} ≈ ${dd(r)} ${b}.`, `1 ${a} = ${k} ${b} → ${v} × ${k} ≈ ${f(r)} ${b}.`), src: ['nsi811'] });
+ }));
+ [[-40, -40], [32, 0], [50, 10], [77, 25], [95, 35], [212, 100]].forEach(([F, C]) => {
+  const ws = shuffle([C + 18, C - 18, F - 32, Math.round(F / 1.8)].filter(x => x !== C)).slice(0, 2);
+  add({ id: `uF${F}`, lf: 1, gen: 'unit', q: D(`Wie viel sind ${F} °F in °C?`, `How much is ${F} °F in °C?`), opts: [opt(D(`${C} °C`), true), ...ws.map(w => opt(D(`${w} °C`), false))], why: D(`t in °C = (t in °F − 32) / 1,8 = (${F} − 32) / 1,8 = ${C} °C.`, `t in °C = (t in °F − 32) / 1.8 = (${F} − 32) / 1.8 = ${C} °C.`), src: ['nsi811'] });
+ });
+})();
+
+window.KCPOOL = POOL;
 /* Rechenaufgaben als Auswahlfrage – jedes Mal mit neuen Zahlen */
 const fmtNum = (x, d) => Number(x).toLocaleString(S.lang === 'de' ? 'de-DE' : 'en-GB', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 function calcMC(g) {
@@ -745,8 +813,18 @@ const gameHead = (g, n, extra) => { const G = GAMES.find(x => x.id === g) || { i
 /* Quiz-Runde (Üben, Blitz, Mix) */
 let RUN = null;
 function seeded(seed) { let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+/* Abwechslung: zuerst nie gesehene, dann fällige, dann am längsten nicht gesehene Fragen; je Fragetyp höchstens 2 pro Runde */
+function pickVaried(list, n) {
+ const t = today(), B = S.box || {}, rank = q => { const b = B[q.id]; return b ? (b.due <= t ? 1 : 2) : 0; };
+ const sorted = shuffle(list).map(q => [rank(q), (B[q.id] || {}).due || '', Math.random(), q]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) || a[2] - b[2]).map(x => x[3]);
+ const out = [], per = {};
+ for (const q of sorted) { const g = q.gen || 'hand'; if (g !== 'hand' && (per[g] || 0) >= 2) continue; per[g] = (per[g] || 0) + 1; out.push(q); if (out.length >= n) break; }
+ if (out.length < n) for (const q of sorted) { if (!out.includes(q)) out.push(q); if (out.length >= n) break; }
+ return out;
+}
 function startRun(mode, n) {
  let list = n ? byLf(n) : POOL;
+ if (mode === 'blitz') list = pickVaried(list, 40);
  if (mode === 'mix') { const r = seeded(today()); list = shuffle([...POOL.map(q => [r(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 8), ...calcFor(() => true, 2)]); }
  else if (mode === 'gp') list = gpList();
  else if (mode === 'gp2') list = gp2List();
@@ -754,7 +832,7 @@ function startRun(mode, n) {
  else if (mode === 'wiso') { const fresh = shuffle(WPOOL.filter(q => !S.q[q.id])), old = shuffle(WPOOL.filter(q => S.q[q.id])); list = [...fresh, ...old].slice(0, 10); }
  else if (mode === 'fehler') list = shuffle(wrongList()).slice(0, 10);
  else if (mode === 'kartei') list = karteiList();
- else if (mode === 'ueben') { const fresh = shuffle(list.filter(q => !S.q[q.id])), old = shuffle(list.filter(q => S.q[q.id])), cs = calcFor(c => c.lf === n, 2); list = shuffle([...[...fresh, ...old].slice(0, 10 - cs.length), ...cs]); }
+ else if (mode === 'ueben') { const cs = calcFor(c => c.lf === n, 2); list = shuffle([...pickVaried(list, 10 - cs.length), ...cs]); }
  else list = shuffle(list);
  RUN = { mode, n, list, i: 0, score: 0, combo: 0, maxCombo: 0, xp: 0, wrong: [], answered: false, end: mode === 'blitz' ? Date.now() + 60000 : mode === 'gp' ? Date.now() + GPMIN * 60000 : mode === 'gp2' ? Date.now() + GP2MIN * 60000 : 0, start: Date.now(), over: false, opts: null };
  if (n) S.seen[n] = 1;
