@@ -46,7 +46,7 @@ TERMS.forEach((t, i) => {
  if (others.length < 2) others = TERMS.filter(x => x !== t && Math.abs(x.lf - t.lf) <= 2 && norm(x.k[0]) !== norm(t.k[0]));
  if (others.length < 2) return;
  const ds = shuffle(others).slice(0, 2), nm = (x, l) => x.k[l === 'de' ? 0 : Math.min(1, x.k.length - 1)];
- POOL.push({ id: `t${i}`, lf: t.lf, gen: 'term', q: { de: `Welcher Begriff passt? „${t.s.de}“`, en: `Which term fits? “${t.s.en}”` }, opts: [{ t: { de: nm(t, 'de'), en: nm(t, 'en') }, ok: true }, ...ds.map(x => ({ t: { de: nm(x, 'de'), en: nm(x, 'en') }, ok: false }))], why: { de: `${nm(t, 'de')}: ${t.s.de}`, en: `${nm(t, 'en')}: ${t.s.en}` }, src: t.src });
+ POOL.push({ id: `t${i}`, lf: t.lf, gen: 'term', acc: t.k, q: { de: `Welcher Begriff passt? „${t.s.de}“`, en: `Which term fits? “${t.s.en}”` }, opts: [{ t: { de: nm(t, 'de'), en: nm(t, 'en') }, ok: true }, ...ds.map(x => ({ t: { de: nm(x, 'de'), en: nm(x, 'en') }, ok: false }))], why: { de: `${nm(t, 'de')}: ${t.s.de}`, en: `${nm(t, 'en')}: ${t.s.en}` }, src: t.src });
 });
 KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { de: `Stelle ${u.f} nach ${u.v} um.`, en: `Rearrange ${u.f} for ${u.v}.` }, opts: [{ t: { de: u.a, en: u.a }, ok: true }, ...u.w.map(w => ({ t: { de: w, en: w }, ok: false }))], why: { de: `Richtig: ${u.a}. Tipp: Was auf der einen Seite multipliziert, wird beim Umstellen auf der anderen Seite geteilt – und umgekehrt.`, en: `Correct: ${u.a}. Tip: what multiplies on one side divides on the other when rearranging – and vice versa.` }, src: u.src }));
 /* 3) Formelzeichen und Formel-Zuordnung (aus KC.CALC + KC.FN) */
@@ -63,9 +63,9 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
    POOL.push({ id: `s${f.g.id}-${k}`, lf: f.g.lf, gen: 'sym', q: { de: `Was bedeutet „${sym}“ in der Formel ${f.how.de}?`, en: `What does “${sym}” mean in ${f.how.en}?` }, opts: [{ t: { de: mean, en: en[k][1] }, ok: true }, ...wrongDe.map((w, i) => ({ t: { de: w, en: wrongEn[i] }, ok: false }))], why: { de: `${f.fn[0]}: ${f.how.de} – ${f.fn[2]}`, en: `${f.fn[1]}: ${f.how.en} – ${f.fn[3]}` }, src: f.g.src });
   });
  });
- const seenName = new Set();
+ const seenName = new Set(), seenFam = new Set();
  fs.forEach(f => {
-  if (seenName.has(f.fn[0])) return; seenName.add(f.fn[0]);
+  const fam = [...new Set(String(f.how.de).match(/[A-Za-zΔηλρφεϑ][a-z₀-₉]*/g) || [])].sort().join(','); if (seenName.has(f.fn[0]) || seenFam.has(fam)) return; seenName.add(f.fn[0]); seenFam.add(fam);
   const others = shuffle(fs.filter(x => x.how.de !== f.how.de)).slice(0, 2);
   POOL.push({ id: `g${f.g.id}`, lf: f.g.lf, gen: 'form', q: { de: `Welche Formel gehört zu „${f.fn[0]}“?`, en: `Which formula belongs to “${f.fn[1]}”?` }, opts: [{ t: f.how, ok: true }, ...others.map(x => ({ t: x.how, ok: false }))], why: { de: `${f.fn[0]}: ${f.how.de} (${f.fn[2]})`, en: `${f.fn[1]}: ${f.how.en} (${f.fn[3]})` }, src: f.g.src });
  });
@@ -79,15 +79,15 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
  const ND = x => D(`${nf(x, 'de')} bar`, `${nf(x, 'en')} bar`);
  // NIST: Sättigungsdruck zu Temperatur und umgekehrt
  Object.entries(KC.SAT).forEach(([f, d]) => {
-  const rows = d.res.filter(r => r[0] % 10 === 0 && r[0] >= -30 && r[0] <= 50);
+  const rows = d.res.filter(r => r[0] % 10 === 0 && r[0] >= -30 && r[0] <= 50), keepP = [-20, 0, 20].filter(t => rows.some(r => r[0] === t)), keepM = rows.some(r => r[0] === 40) ? 40 : 0;
   rows.forEach((r, k) => {
    const far = rows.filter(x => Math.abs(x[0] - r[0]) >= 20), other = Object.entries(KC.SAT).filter(([g]) => g !== f).map(([, v]) => v.res.find(x => x[0] === r[0])).filter(Boolean).filter(x => Math.abs(x[1] / r[1] - 1) > .25);
    const ws = shuffle([...far.map(x => x[1]), ...other.map(x => x[1])]).filter((v, i, a) => a.indexOf(v) === i && Math.abs(v / r[1] - 1) > .2).slice(0, 2);
    if (ws.length < 2) return;
-   add({ id: `n${f}${r[0]}`, lf: 6, gen: 'sat', q: D(`${KC.SATN[f]}: Welcher Sättigungsdruck (absolut) gehört zu ${r[0]} °C?`, `${f}: which saturation pressure (absolute) belongs to ${r[0]} °C?`), opts: [opt(ND(r[1]), true), ...ws.map(w => opt(ND(w), false))], why: D(`Laut NIST-Tabelle: ${nf(r[1], 'de')} bar absolut, also etwa ${nf(Math.max(0, r[1] - 1.013), 'de')} bar Überdruck.`, `NIST table: ${nf(r[1], 'en')} bar absolute, i.e. about ${nf(Math.max(0, r[1] - 1.013), 'en')} bar gauge.`), src: ['nist'] });
-   if (r[0] % 20 === 0 && r[1] > 1.6) {
+   if (keepP.includes(r[0])) add({ id: `n${f}${r[0]}`, lf: 6, gen: 'sat', num: { v: r[1], rel: .06, u: 'bar' }, q: D(`${KC.SATN[f]}: Welcher Sättigungsdruck (absolut) gehört zu ${r[0]} °C?`, `${f}: which saturation pressure (absolute) belongs to ${r[0]} °C?`), opts: [opt(ND(r[1]), true), ...ws.map(w => opt(ND(w), false))], why: D(`Laut NIST-Tabelle: ${nf(r[1], 'de')} bar absolut, also etwa ${nf(Math.max(0, r[1] - 1.013), 'de')} bar Überdruck.`, `NIST table: ${nf(r[1], 'en')} bar absolute, i.e. about ${nf(Math.max(0, r[1] - 1.013), 'en')} bar gauge.`), src: ['nist'] });
+   if (r[0] === keepM && r[1] > 1.6) {
     const pe = r[1] - 1.01325, wt = shuffle(rows.filter(x => Math.abs(x[0] - r[0]) >= 15).map(x => x[0])).slice(0, 2);
-    add({ id: `m${f}${r[0]}`, lf: 10, gen: 'sat', q: D(`Anlage mit ${KC.SATN[f]}: Das Manometer zeigt ${nf(pe, 'de')} bar Überdruck. Welche Sättigungstemperatur gehört dazu?`, `System with ${f}: the gauge shows ${nf(pe, 'en')} bar gauge. Which saturation temperature belongs to it?`), opts: [opt(D(`${r[0]} °C`), true), ...wt.map(w => opt(D(`${w} °C`), false))], why: D(`Erst in Absolutdruck umrechnen: ${nf(pe, 'de')} + 1,013 ≈ ${nf(r[1], 'de')} bar. Laut NIST-Tabelle gehört dazu ${r[0]} °C.`, `First convert to absolute: ${nf(pe, 'en')} + 1.013 ≈ ${nf(r[1], 'en')} bar. The NIST table gives ${r[0]} °C.`), src: ['nist'] });
+    add({ id: `m${f}${r[0]}`, lf: 10, gen: 'sat', num: { v: r[0], abs: 3, u: '°C' }, q: D(`Anlage mit ${KC.SATN[f]}: Das Manometer zeigt ${nf(pe, 'de')} bar Überdruck. Welche Sättigungstemperatur gehört dazu?`, `System with ${f}: the gauge shows ${nf(pe, 'en')} bar gauge. Which saturation temperature belongs to it?`), opts: [opt(D(`${r[0]} °C`), true), ...wt.map(w => opt(D(`${w} °C`), false))], why: D(`Erst in Absolutdruck umrechnen: ${nf(pe, 'de')} + 1,013 ≈ ${nf(r[1], 'de')} bar. Laut NIST-Tabelle gehört dazu ${r[0]} °C.`, `First convert to absolute: ${nf(pe, 'en')} + 1.013 ≈ ${nf(r[1], 'en')} bar. The NIST table gives ${r[0]} °C.`), src: ['nist'] });
    }
   });
   add({ id: `k${f}`, lf: 6, gen: 'sat', q: D(`Bei welcher Temperatur liegt der kritische Punkt von ${KC.SATN[f]}?`, `At what temperature is the critical point of ${f}?`), opts: shuffle([opt(D(`≈ ${Math.round(d.Tc)} °C`), true), ...shuffle(Object.entries(KC.SAT).filter(([g, v]) => g !== f && Math.abs(v.Tc - d.Tc) > 8).map(([, v]) => opt(D(`≈ ${Math.round(v.Tc)} °C`), false))).slice(0, 2)]), why: D(`NIST: ${String(d.Tc).replace('.', ',')} °C bei ${String(d.pc).replace('.', ',')} bar. Oberhalb davon kann das Kältemittel nicht mehr verflüssigt werden.`, `NIST: ${d.Tc} °C at ${d.pc} bar. Above it the refrigerant can no longer be condensed.`), src: ['nist'] });
@@ -96,6 +96,7 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
  const SEQLF = { inb: 10, loet: 2, evak: 10, fsr: 4, kuehl: 5, sich: 10, abp: 10 };
  KC.SEQ.forEach(s => s.steps.forEach((st, i) => {
   if (i >= s.steps.length - 1) return;
+  const n1 = s.steps.length - 1, pick3 = [0, Math.floor(n1 / 2), n1 - 1]; if (!pick3.includes(i)) return;
   const ws = shuffle(s.steps.filter((x, j) => j !== i + 1 && j !== i)).slice(0, 2); if (ws.length < 2) return;
   add({ id: `q${s.id}${i}`, lf: SEQLF[s.id] || 10, gen: 'seq', q: D(`Ablauf „${s.t.de}“: Was kommt direkt nach „${st.de}“?`, `Sequence “${s.t.en}”: what comes right after “${st.en}”?`), opts: [opt(s.steps[i + 1], true), ...ws.map(w => opt(w, false))], why: D(`Reihenfolge: ${s.steps.map((x, j) => `${j + 1}. ${x.de}`).join(' → ')}`, `Order: ${s.steps.map((x, j) => `${j + 1}. ${x.en}`).join(' → ')}`), src: s.src });
  }));
@@ -108,12 +109,6 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
   add({ id: `z${c.id}`, lf: 5, gen: 'sim', q: D(`${ctx[0]} Welche Ursache passt?`, `${ctx[1]} Which cause fits?`), opts: [opt(KC.DIAG[c.id], true), ...others.slice(0, 2).map(x => opt(KC.DIAG[x.id], false))], why: c.why, src: c.src });
   add({ id: `y${c.id}`, lf: 5, gen: 'sim', q: D(`Diagnose: ${KC.DIAG[c.id].de}. Was ist die richtige Abhilfe?`, `Diagnosis: ${KC.DIAG[c.id].en}. What is the right remedy?`), opts: [opt(c.fix, true), ...others.slice(2, 4).map(x => opt(x.fix, false))], why: c.why, src: c.src });
  });
- // Werkzeug je Auftrag
- const PLLF = { loet: 2, evak: 10, fuell: 10, leck: 10, elek: 3, rueck: 5 };
- KC.PLAN.forEach(p => p.need.forEach((t, i) => {
-  const ws = shuffle(p.no).slice(0, 2);
-  add({ id: `w${p.id}${i}`, lf: PLLF[p.id] || 10, gen: 'plan', q: D(`Auftrag „${p.t.de}“: Was brauchst du dafür?`, `Job “${p.t.en}”: what do you need?`), opts: [opt(KC.TOOLS[t], true), ...ws.map(w => opt(KC.TOOLS[w], false))], why: p.note, src: p.src });
- }));
  // Schaltzeichen aus der Beschreibung erkennen
  KC.SYM.forEach(s => {
   const ws = shuffle(KC.SYM.filter(x => x.id !== s.id)).slice(0, 2);
@@ -121,23 +116,50 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
  });
  // Einheiten umrechnen (Faktoren aus NIST SP 811)
  const U = [
-  [1, 'psi', 'bar', 0.06894757, [10, 30, 100, 150, 300]],
-  [6, 'Btu/h', 'W', 0.2930711, [5000, 9000, 12000, 18000, 24000]],
-  [7, 'inch (Zoll)', 'mm', 25.4, [0.25, 0.375, 0.5, 0.625, 0.875, 1.125]],
-  [1, 'kWh', 'MJ', 3.6, [1, 2, 5, 10]]
+  [1, 'psi', 'bar', 0.06894757, [30, 150]],
+  [6, 'Btu/h', 'W', 0.2930711, [9000, 24000]],
+  [7, 'inch (Zoll)', 'mm', 25.4, [0.375, 0.875]],
+  [1, 'kWh', 'MJ', 3.6, [5]]
  ];
  U.forEach(([lf, a, b, k, vals]) => vals.forEach(v => {
   const r = v * k, f = x => x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2), dd = x => f(x).replace('.', ',');
   const ws = [r * 10, r / 10, v / k].filter(x => Math.abs(x / r - 1) > .3).slice(0, 2);
   const va = String(v).replace('.', ',');
-  add({ id: `u${a}${v}`, lf, gen: 'unit', q: D(`Wie viel sind ${va} ${a} in ${b}?`, `How much is ${v} ${a} in ${b}?`), opts: [opt(D(`≈ ${dd(r)} ${b}`, `≈ ${f(r)} ${b}`), true), ...ws.map(w => opt(D(`≈ ${dd(w)} ${b}`, `≈ ${f(w)} ${b}`), false))], why: D(`1 ${a} = ${String(k).replace('.', ',')} ${b} → ${va} × ${String(k).replace('.', ',')} ≈ ${dd(r)} ${b}.`, `1 ${a} = ${k} ${b} → ${v} × ${k} ≈ ${f(r)} ${b}.`), src: ['nsi811'] });
+  add({ id: `u${a}${v}`, lf, gen: 'unit', num: { v: r, rel: .04, u: b }, q: D(`Wie viel sind ${va} ${a} in ${b}?`, `How much is ${v} ${a} in ${b}?`), opts: [opt(D(`≈ ${dd(r)} ${b}`, `≈ ${f(r)} ${b}`), true), ...ws.map(w => opt(D(`≈ ${dd(w)} ${b}`, `≈ ${f(w)} ${b}`), false))], why: D(`1 ${a} = ${String(k).replace('.', ',')} ${b} → ${va} × ${String(k).replace('.', ',')} ≈ ${dd(r)} ${b}.`, `1 ${a} = ${k} ${b} → ${v} × ${k} ≈ ${f(r)} ${b}.`), src: ['nsi811'] });
  }));
- [[-40, -40], [32, 0], [50, 10], [77, 25], [95, 35], [212, 100]].forEach(([F, C]) => {
+ [[-40, -40], [77, 25]].forEach(([F, C]) => {
   const ws = shuffle([C + 18, C - 18, F - 32, Math.round(F / 1.8)].filter(x => x !== C)).slice(0, 2);
-  add({ id: `uF${F}`, lf: 1, gen: 'unit', q: D(`Wie viel sind ${F} °F in °C?`, `How much is ${F} °F in °C?`), opts: [opt(D(`${C} °C`), true), ...ws.map(w => opt(D(`${w} °C`), false))], why: D(`t in °C = (t in °F − 32) / 1,8 = (${F} − 32) / 1,8 = ${C} °C.`, `t in °C = (t in °F − 32) / 1.8 = (${F} − 32) / 1.8 = ${C} °C.`), src: ['nsi811'] });
+  add({ id: `uF${F}`, lf: 1, gen: 'unit', num: { v: C, abs: 1.5, u: '°C' }, q: D(`Wie viel sind ${F} °F in °C?`, `How much is ${F} °F in °C?`), opts: [opt(D(`${C} °C`), true), ...ws.map(w => opt(D(`${w} °C`), false))], why: D(`t in °C = (t in °F − 32) / 1,8 = (${F} − 32) / 1,8 = ${C} °C.`, `t in °C = (t in °F − 32) / 1.8 = (${F} − 32) / 1.8 = ${C} °C.`), src: ['nsi811'] });
  });
 })();
 
+
+/* 5) Mehrfachauswahl: handgeschrieben (KC.QM) und aus Werkzeug-, Ablauf- und Störungsdaten */
+(() => {
+ const D = (de, en) => ({ de, en: en || de }), mk = (id, lf, src, q, ok, no, why) => POOL.push({ id, lf, gen: 'multi', type: 'multi', src, q, why, opts: [...ok.map(t => ({ t, ok: true })), ...no.map(t => ({ t, ok: false }))] });
+ KC.QM.forEach((m, i) => mk(`M${i}`, m.lf, m.src, m.q, m.ok, m.no, m.why));
+ const PLLF = { loet: 2, evak: 10, fuell: 10, leck: 10, elek: 3, rueck: 5 };
+ KC.PLAN.forEach(p => mk(`MP${p.id}`, PLLF[p.id] || 10, p.src, D(`Auftrag „${p.t.de}“: Was brauchst du dafür? (mehrere richtig)`, `Job “${p.t.en}”: what do you need? (several correct)`), shuffle(p.need).slice(0, 4).map(k => KC.TOOLS[k]), shuffle(p.no).slice(0, 2).map(k => KC.TOOLS[k]), p.note));
+})();
+
+/* 6) Ähnliche Fragen vermeiden: automatisch erzeugte Fragen fallen weg, wenn eine andere Frage
+      (handgeschrieben oder Mehrfachauswahl) denselben Inhalt schon abfragt. */
+(() => {
+ const L = x => (x && x.de) || x || '', stop = new Set('welche welcher welches warum wofür wozu womit wodurch woran gehört gehören passt passen nach einer einem eines eine einen dieser diese dieses beim nicht immer etwa ungefähr werden wird sind ist hat haben kann können mehrere richtig begriff zeichen formel'.split(' '));
+ const tok = q => new Set(norm(L(q.q) + ' ' + q.opts.filter(o => o.ok).map(o => L(o.t)).join(' ')).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !stop.has(w)).map(w => w.slice(0, 6)));
+ const prio = q => !q.gen ? 0 : q.gen === 'multi' ? 1 : 2, fam = new Set(['sat', 'seq', 'unit', 'sim', 'symb', 'term']);
+ const order = POOL.map((q, i) => [prio(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+ const kept = [], drop = new Set();
+ order.forEach(q => {
+  const T = tok(q); q._t = T;
+  if (q.gen && q.gen !== 'multi') {
+   for (const k of kept) { if (k.gen && k.gen === q.gen && fam.has(q.gen)) continue; let n = 0; T.forEach(w => k._t.has(w) && n++); if (n >= 3 && n / Math.min(T.size, k._t.size) >= (q.gen === 'term' && !k.gen ? .6 : .7)) { drop.add(q); break; } }
+  }
+  if (!drop.has(q)) kept.push(q);
+ });
+ for (let i = POOL.length - 1; i >= 0; i--) if (drop.has(POOL[i])) POOL.splice(i, 1);
+ POOL.forEach(q => delete q._t);
+})();
 window.KCPOOL = POOL;
 /* Rechenaufgaben als Auswahlfrage – jedes Mal mit neuen Zahlen */
 const fmtNum = (x, d) => Number(x).toLocaleString(S.lang === 'de' ? 'de-DE' : 'en-GB', { maximumFractionDigits: d, minimumFractionDigits: 0 });
@@ -776,6 +798,7 @@ function renderLookup() {
 
 /* ---------- Spiele ---------- */
 const GAMES = [
+ { id: 'frei', icon: '✍️', t: ['Selbst beantworten', 'Answer yourself'], d: ['Ohne Auswahl: Antwort eintippen, die App prüft oder zeigt die Musterantwort.', 'No options: type the answer, the app checks it or shows the model answer.'] },
  { id: 'kartei', icon: '🗃️', t: ['Karteikasten', 'Card box'], d: ['5 Fächer: Was du kannst, kommt seltener, was du falsch hast, morgen wieder.', '5 boxes: what you know comes back less often, mistakes return tomorrow.'] },
  { id: 'blitz', icon: '⚡', t: ['Blitzrunde', 'Lightning round'], d: ['60 Sekunden, so viele richtige Antworten wie möglich. Combos geben Bonus-XP.', '60 seconds, as many right answers as possible. Combos give bonus XP.'] },
  { id: 'wf', icon: '👍', t: ['Wahr oder falsch', 'True or false'], d: ['Stimmt die Aussage? Wische nach rechts oder links.', 'Is the statement right? Swipe right or left.'] },
@@ -824,7 +847,7 @@ function pickVaried(list, n) {
 }
 function startRun(mode, n) {
  let list = n ? byLf(n) : POOL;
- if (mode === 'blitz') list = pickVaried(list, 40);
+ if (mode === 'blitz') list = pickVaried(list.filter(q => q.type !== 'multi'), 40);
  if (mode === 'mix') { const r = seeded(today()); list = shuffle([...POOL.map(q => [r(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 8), ...calcFor(() => true, 2)]); }
  else if (mode === 'gp') list = gpList();
  else if (mode === 'gp2') list = gp2List();
@@ -833,10 +856,52 @@ function startRun(mode, n) {
  else if (mode === 'fehler') list = shuffle(wrongList()).slice(0, 10);
  else if (mode === 'kartei') list = karteiList();
  else if (mode === 'ueben') { const cs = calcFor(c => c.lf === n, 2); list = shuffle([...pickVaried(list, 10 - cs.length), ...cs]); }
+ else if (mode === 'frei') list = pickVaried((n ? byLf(n) : POOL).filter(canOpen), 10).map(asOpen);
  else list = shuffle(list);
+ if (['ueben', 'mix', 'kartei', 'fehler'].includes(mode)) list = variants(list, .3);
  RUN = { mode, n, list, i: 0, score: 0, combo: 0, maxCombo: 0, xp: 0, wrong: [], answered: false, end: mode === 'blitz' ? Date.now() + 60000 : mode === 'gp' ? Date.now() + GPMIN * 60000 : mode === 'gp2' ? Date.now() + GP2MIN * 60000 : 0, start: Date.now(), over: false, opts: null };
  if (n) S.seen[n] = 1;
 }
+
+/* ---------- Mehrfachauswahl und freie Antwort ---------- */
+function multiBody(q, R) { return `<p class="mhint">☑️ ${tx('Mehrere Antworten können richtig sein – wähle alle richtigen.', 'Several answers may be correct – select all correct ones.')}</p><div class="opts">${R.opts.map(x => `<button class="mopt" data-mj="${x.j}" aria-pressed="false">${esc(L(x.o.t))}</button>`).join('')}</div><button class="btn pri big-btn" data-act="run-mcheck">${tx('Prüfen', 'Check')}</button>`; }
+function openBody(q) { return `<p class="mhint">✍️ ${q.num ? tx(`Zahl eintippen (in ${q.num.u})`, `Type the number (in ${q.num.u})`) : tx('Antwort selbst eintippen', 'Type your own answer')}</p><form id="openf" class="openf"><input id="oin" autocomplete="off" autocapitalize="off" ${q.num ? 'inputmode="decimal"' : ''} aria-label="${tx('Deine Antwort', 'Your answer')}" placeholder="${tx('Deine Antwort …', 'Your answer …')}">${q.num ? `<span class="ounit">${esc(q.num.u)}</span>` : ''}<button class="btn pri" type="submit">${tx('Prüfen', 'Check')}</button></form><button class="btn ghost small" data-act="run-oskip">${tx('Weiß ich nicht', 'I don’t know')}</button>`; }
+const lev = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+const OSTOP = new Set('und oder der die das den dem des ein eine einer eines einem einen mit von vom zum zur bei auf aus für nach über unter durch wird werden ist sind kann nicht nur auch sowie dann wenn etwa ungefähr also immer'.split(' '));
+function openCheck(q, val) {
+ const v = norm(val).trim(); if (!v) return { ok: false, sure: true };
+ if (q.num) { const m = String(val).replace(/\s/g, '').replace(',', '.').match(/-?\d+(\.\d+)?/); if (!m) return { ok: false, sure: true }; const x = +m[0], t = q.num.v; return { ok: q.num.abs ? Math.abs(x - t) <= q.num.abs : Math.abs(x - t) <= Math.abs(t) * q.num.rel, sure: true }; }
+ const accs = q.acc ? q.acc : q.opts.filter(o => o.ok).map(o => L(o.t));
+ for (const a of accs) { const n = norm(a).replace(/[^a-z0-9 ]/g, ' ').trim(); if (!n) continue; if (v.includes(n) || lev(v, n) <= Math.max(1, Math.floor(n.length / 6))) return { ok: true, sure: true }; }
+ if (q.acc) return { ok: false, sure: true };
+ const numOf = x => { const m = String(x).replace(/(\d)\s(?=\d{3}\b)/g, '$1').replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; }, mn = numOf(accs[0]);
+ if (mn !== null && norm(accs[0]).replace(/[^a-z]/g, '').length <= 6) { const un = numOf(val); return { ok: un !== null && Math.abs(un - mn) <= Math.abs(mn) * .02, sure: true }; }
+ const key = [...new Set(norm(accs[0] || '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !OSTOP.has(w)).map(w => w.slice(0, 5)))], have = new Set(v.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).map(w => w.slice(0, 5)));
+ const hit = key.filter(k => have.has(k) || [...have].some(h => h.length >= 4 && lev(h, k) <= 1)).length;
+ if (key.length && hit / key.length >= (key.length <= 2 ? 1 : .6)) return { ok: true, sure: true };
+ return { ok: false, sure: key.length > 0 && key.length <= 2 };
+}
+function openSubmit(skip) {
+ const R = RUN; if (!R || R.answered) return; const q = R.list[R.i % R.list.length], card = $('[data-run]'), inp = $('#oin'), val = skip ? '' : (inp ? inp.value : '');
+ if (!skip && !norm(val).trim()) { inp && inp.focus(); return; }
+ R.answered = true; const res = skip ? { ok: false, sure: true } : openCheck(q, val), model = q.num ? `${fmtNum(q.num.v, 2)} ${q.num.u}` : q.acc ? q.acc[0] : L(q.opts.find(o => o.ok).t);
+ card.querySelectorAll('#openf input,#openf button,[data-act=run-oskip]').forEach(b => b.disabled = true);
+ const box = `<div class="model"><small>${tx('Musterantwort', 'Model answer')}</small><b>${esc(model)}</b>${val ? `<small>${tx('Deine Antwort', 'Your answer')}: ${esc(val)}</small>` : ''}</div>`;
+ if (res.sure || isGP(R.mode)) { runFinish(q, res.ok, inp || card, card, box); return; }
+ card.querySelector('.fb').innerHTML = `${box}<p>${tx('Vergleiche selbst: Hattest du das Wichtigste?', 'Compare yourself: did you have the key point?')}</p><div class="row"><button class="btn pri" data-act="run-self-ok">👍 ${tx('Hatte ich richtig', 'I had it right')}</button><button class="btn" data-act="run-self-no">👎 ${tx('Hatte ich falsch', 'I had it wrong')}</button></div>`;
+ R.selfBox = box;
+}
+function multiCheck(btn) {
+ const R = RUN; if (!R || R.answered) return; const q = R.list[R.i % R.list.length], card = btn.closest('[data-run]');
+ const sel = new Set([...card.querySelectorAll('.mopt[aria-pressed=true]')].map(b => +b.dataset.mj)); if (!sel.size) return;
+ R.answered = true; let ok = true;
+ card.querySelectorAll('.mopt').forEach(b => { const j = +b.dataset.mj, good = q.opts[j].ok, s = sel.has(j); b.disabled = true; if (good && s) b.classList.add('ok'); else if (good) { b.classList.add('miss'); ok = false; } else if (s) { b.classList.add('no'); ok = false; } });
+ btn.remove(); runFinish(q, ok, card.querySelector('.mopt'), card, ok ? '' : `<p class="muted small">${tx('Grün = richtig gewählt, gestrichelt = fehlte, rot = falsch gewählt.', 'Green = correctly chosen, dashed = missing, red = wrongly chosen.')}</p>`);
+}
+/* Darstellung wählen: manche Fragen kommen als freie Antwort */
+function asOpen(q) { if (q.type === 'multi') return q; return Object.assign(Object.create(q), { type: 'open' }); }
+const canOpen = q => q.type !== 'multi' && !q.ctx && (q.num || q.acc || !q.gen) && (q.num || q.acc || L(q.opts.find(o => o.ok).t).length <= 70);
+function variants(list, share) { return list.map(q => canOpen(q) && Math.random() < share ? asOpen(q) : q); }
 function vRun() {
  const R = RUN; if (!R) return '';
  if (R.over) return runEnd();
@@ -844,7 +909,7 @@ function vRun() {
  if (!R.opts) R.opts = shuffle(q.opts.map((o, j) => ({ o, j })));
  const total = R.mode === 'blitz' ? '' : `${R.i + 1}/${R.list.length}`;
  return `<div class="runbar">${R.mode === 'blitz' ? `<div class="timer"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="tbg"/><circle cx="22" cy="22" r="19" class="tfg" id="tfg" pathLength="100"/></svg><span id="tsec">60</span></div>` : `<div class="rprog">${bar((R.i) / R.list.length * 100)}<span class="muted small">${total}${isGP(R.mode) ? ` · ⏱ <b id="gpt">${mmss(R.end - Date.now())}</b>` : ''}</span></div>`}<div class="score" ${isGP(R.mode) ? 'hidden' : ''}><span>${tx('Punkte', 'Score')} <b id="sc">${R.score}</b></span><span class="combo ${R.combo >= 3 ? 'hot' : ''}" id="cb">${R.combo >= 2 ? `🔥 ×${R.combo}` : ''}</span></div></div>
- <div class="qcard big-q slide-in" data-run="1">${q.ctx ? `<div class="case">${q.ctx}</div>` : ''}<span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p><div class="opts">${R.opts.map(x => `<button class="opt" data-run-j="${x.j}">${esc(L(x.o.t))}</button>`).join('')}</div><div class="fb" aria-live="polite"></div></div>`;
+ <div class="qcard big-q slide-in" data-run="1">${q.ctx ? `<div class="case">${q.ctx}</div>` : ''}<span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p>${q.type === 'multi' ? multiBody(q, R) : q.type === 'open' ? openBody(q) : `<div class="opts">${R.opts.map(x => `<button class="opt" data-run-j="${x.j}">${esc(L(x.o.t))}</button>`).join('')}</div>`}<div class="fb" aria-live="polite"></div></div>`;
 }
 function answerRun(btn) {
  const R = RUN; if (R.answered || R.over) return;
@@ -852,12 +917,18 @@ function answerRun(btn) {
  R.answered = true;
  if (isGP(R.mode)) { card.querySelectorAll('.opt').forEach(b => b.disabled = true); btn.classList.add('picked'); markAnswer(q, ok); if (ok) R.score++; else R.wrong.push(q); setTimeout(() => nextRun(), 300); return; }
  card.querySelectorAll('.opt').forEach(b => { b.disabled = true; if (q.opts[+b.dataset.runJ].ok) b.classList.add('ok'); });
+ if (!ok) btn.classList.add('no');
+ runFinish(q, ok, btn, card);
+}
+function runFinish(q, ok, btn, card, extra) {
+ const R = RUN;
+ if (isGP(R.mode)) { markAnswer(q, ok); if (ok) R.score++; else R.wrong.push(q); setTimeout(() => nextRun(), 300); return; }
  markAnswer(q, ok); fx(ok, btn);
  if (ok) { R.score++; R.combo++; R.maxCombo = Math.max(R.maxCombo, R.combo); qmax('combo', R.combo); if (R.combo === 3 || R.combo === 6 || R.combo === 10) frost(.25 + R.combo * .05); comboFrost(R.combo >= 5); const x = 10 + (R.combo >= 3 ? 5 : 0); R.xp += x; addXP(x, btn); }
- else { btn.classList.add('no'); card.classList.add('shake'); R.combo = 0; R.wrong.push(q); comboFrost(false); }
+ else { card.classList.add('shake'); R.combo = 0; R.wrong.push(q); comboFrost(false); }
  $('#sc') && ($('#sc').textContent = R.score); $('#cb') && ($('#cb').textContent = R.combo >= 2 ? `🔥 ×${R.combo}` : '');
  if (R.mode === 'blitz') { setTimeout(() => nextRun(), ok ? 450 : 1100); return; }
- card.querySelector('.fb').innerHTML = `<p class="${ok ? 'okt' : 'not'}"><b>${ok ? tx('Richtig!', 'Correct!') : tx('Leider falsch.', 'Wrong.')}</b> ${esc(L(q.why))}</p>${srcChips(q.src)}<button class="btn pri" data-act="run-next">${R.i + 1 >= R.list.length ? tx('Auswertung', 'Results') : tx('Weiter', 'Next')} →</button>`;
+ card.querySelector('.fb').innerHTML = `${extra || ''}<p class="${ok ? 'okt' : 'not'}"><b>${ok ? tx('Richtig!', 'Correct!') : tx('Leider falsch.', 'Wrong.')}</b> ${esc(L(q.why))}</p>${srcChips(q.src)}<button class="btn pri" data-act="run-next">${R.i + 1 >= R.list.length ? tx('Auswertung', 'Results') : tx('Weiter', 'Next')} →</button>`;
  card.querySelector('[data-act=run-next]').focus({ preventScroll: true });
  checkBadges();
 }
@@ -1014,7 +1085,7 @@ function vGame(R) {
  const g = R.g, n = R.n;
  if (g === 'fehler' && !RUN && !wrongList().length) return gameHead(g, 0) + `<div class="endcard"><span class="medal big" aria-hidden="true">🧰</span><p class="big">${tx('Deine Fehlerkiste ist leer.', 'Your mistake box is empty.')}</p><p class="muted">${tx('Falsch beantwortete Fragen landen automatisch hier, bis du sie richtig hast.', 'Wrongly answered questions land here until you get them right.')}</p><a class="btn pri" href="#gp1">${tx('Zur Prüfungsseite', 'To the exam page')}</a></div>`;
  if (g === 'fach') { if (!FACH) newFach(); return gameHead(g, 0) + vFach(); }
- if (g === 'ueben' || g === 'blitz' || g === 'mix' || g === 'gp' || g === 'fehler' || g === 'wiso' || g === 'umst' || g === 'kartei' || g === 'gp2') { const z = ['mix', 'gp', 'fehler', 'wiso', 'umst', 'kartei', 'gp2'].includes(g); if (!RUN || RUN.mode !== g || RUN.n !== (z ? 0 : n)) startRun(g, z ? 0 : n); return gameHead(g, n, g === 'blitz' ? lfFilter('blitz', n) : '') + (g === 'kartei' && RUN.i === 0 && !RUN.answered ? karteiHead() : '') + (g === 'gp2' && RUN.i === 0 && !RUN.answered ? gp2Head() : '') + vRun(); }
+ if (g === 'ueben' || g === 'blitz' || g === 'mix' || g === 'gp' || g === 'fehler' || g === 'wiso' || g === 'umst' || g === 'kartei' || g === 'gp2' || g === 'frei') { const z = ['mix', 'gp', 'fehler', 'wiso', 'umst', 'kartei', 'gp2'].includes(g); if (!RUN || RUN.mode !== g || RUN.n !== (z ? 0 : n)) startRun(g, z ? 0 : n); return gameHead(g, n, g === 'blitz' ? lfFilter('blitz', n) : '') + (g === 'kartei' && RUN.i === 0 && !RUN.answered ? karteiHead() : '') + (g === 'gp2' && RUN.i === 0 && !RUN.answered ? gp2Head() : '') + vRun(); }
  if (g === 'wf') { if (!TF || TF.n !== n) newTF(n); return gameHead(g, n, lfFilter('wf', n)) + vTF(); }
  if (g === 'memory') { if (!MEM || MEM.n !== n) newMem(n); return gameHead(g, n, lfFilter('memory', n)) + vMem(); }
  if (g === 'rechnen') { if (!CALC || CALC.n !== n) newCalc(n); return gameHead(g, n, lfFilter('rechnen', n)) + vCalc(); }
@@ -1412,7 +1483,7 @@ const isGP = m => m === 'gp' || m === 'gp2';
 
 /* ---------- Duell: 2 Spieler an einem Handy ---------- */
 let DU = null;
-function newDuel(names, n) { const list = shuffle(n ? byLf(n) : POOL.filter(q => !q.gen || q.gen === 't')).slice(0, 14); DU = { names, list, i: 0, sc: [0, 0], phase: 'pass', pick: null, n }; }
+function newDuel(names, n) { const list = shuffle((n ? byLf(n) : POOL.filter(q => !q.gen)).filter(q => q.type !== 'multi')).slice(0, 14); DU = { names, list, i: 0, sc: [0, 0], phase: 'pass', pick: null, n }; }
 function vDuel() {
  if (!DU) return `<p class="lead">${tx('Zwei Spieler, ein Handy: Ihr beantwortet abwechselnd je 7 Fragen. Wer mehr richtig hat, gewinnt.', 'Two players, one phone: answer 7 questions each in turns. Most correct answers wins.')}</p>
  <form id="duf" class="card dform"><label>${tx('Spieler 1', 'Player 1')}<input name="a" maxlength="16" value="${esc(S.duN ? S.duN[0] : '')}" placeholder="${tx('Name', 'Name')}" required></label><label>${tx('Spieler 2', 'Player 2')}<input name="b" maxlength="16" value="${esc(S.duN ? S.duN[1] : '')}" placeholder="${tx('Name', 'Name')}" required></label>
@@ -2109,6 +2180,7 @@ view.addEventListener('click', e => {
  const wcb = t.closest('[data-wch]'); if (wcb) { wcb.disabled = true; claimWch(wcb.dataset.wch, wcb); return; }
  const spf = t.closest('[data-spf]'); if (spf && !spf.disabled) { spGuess(spf.dataset.spf, spf); return; }
  const syb = t.closest('[data-sy]'); if (syb && !syb.disabled) { symPick(syb.dataset.sy, syb); return; }
+ const mop = t.closest('.mopt'); if (mop && !mop.disabled) { mop.setAttribute('aria-pressed', mop.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); tone('coin'); return; }
  const dgm = t.closest('[data-dgm]'); if (dgm && DG && !DG.rev[dgm.dataset.dgm] && !DG.solved) { DG.rev[dgm.dataset.dgm] = 1; tone('coin'); render(true); return; }
  const dgd = t.closest('[data-dgd]'); if (dgd && !dgd.disabled) { diagPick(dgd.dataset.dgd, dgd); return; }
  const abt = t.closest('[data-ab]'); if (abt) { ablTap(+abt.dataset.ab, abt); return; }
@@ -2128,6 +2200,9 @@ view.addEventListener('click', e => {
  if (act === 'g-again') { newCycle(); render(true); }
  if (act === 'dg-next') { newDiag(); render(true); }
  if (act === 'own-pdf') printOwn();
+ if (act === 'run-mcheck') multiCheck(a);
+ if (act === 'run-oskip') openSubmit(true);
+ if ((act === 'run-self-ok' || act === 'run-self-no') && RUN) { const q = RUN.list[RUN.i % RUN.list.length], card = $('[data-run]'); runFinish(q, act === 'run-self-ok', a, card, RUN.selfBox); }
  if (act === 'du-go') { DU.phase = 'q'; DU.pick = null; DU.opts = null; render(true); }
  if (act === 'du-next') { DU.i++; if (DU.i >= DU.list.length) { DU.phase = 'end'; qinc('game'); confetti(); } else DU.phase = 'pass'; render(true); }
  if (act === 'du-again') { newDuel(DU.names, DU.n); render(true); }
@@ -2180,6 +2255,7 @@ view.addEventListener('submit', e => {
  if (e.target.id === 'examf') { const f = new FormData(e.target); const d = f.get('d'); if (!d) return; S.exam = { name: String(f.get('n') || '').slice(0, 60), date: d }; save(); render(true); }
  if (e.target.id === 'calcf') checkCalc();
  if (e.target.id === 'datef') { const f = new FormData(e.target); S.dates = S.dates || []; S.dates.push({ id: uid(), name: String(f.get('n')).slice(0, 60), date: f.get('d'), time: f.get('t') || '08:00', kind: f.get('k'), lf: +f.get('lf') || 0 }); save(); toast(`📅 ${tx('Termin gespeichert', 'Date saved')}`); render(true); }
+ if (e.target.id === 'openf') { openSubmit(false); return; }
  if (e.target.id === 'duf') { const f = new FormData(e.target), a = String(f.get('a')).trim() || 'A', b = String(f.get('b')).trim() || 'B'; S.duN = [a, b]; save(); newDuel([a, b], +f.get('lf') || 0); render(true); return; }
  if (e.target.id === 'matf') { const f = new FormData(e.target), text = String(f.get('x') || '').trim(); if (text.length < 20) { $('#matmsg').innerHTML = `<p class="not">${tx('Bitte etwas mehr Text einfügen.', 'Please paste a bit more text.')}</p>`; return; } const O = OWN(), id = uid(), cards = makeCards(text, id); if (!cards.length) { $('#matmsg').innerHTML = `<p class="not">${tx('Daraus konnte ich keine Karten bauen. Tipp: Schreib Zeilen wie „Begriff: Erklärung“ oder ganze Sätze.', 'Could not build cards. Tip: use lines like “term: explanation” or full sentences.')}</p>`; return; } O.mats.unshift({ id, title: String(f.get('t')).slice(0, 60), lf: +f.get('lf') || 0, date: today(), text: text.slice(0, 20000) }); O.cards.push(...cards); save(); checkBadges(); confetti(); toast(`✨ ${cards.length} ${tx('Lernkarten erzeugt', 'flashcards created')}`, 'badge'); render(true); }
  if (e.target.id === 'cardf') { const f = new FormData(e.target); OWN().cards.push({ id: uid(), mat: f.get('m'), type: 'self', q: String(f.get('q')), a: String(f.get('a')), ok: 0, bad: 0 }); save(); toast(tx('Karte gespeichert', 'Card saved')); render(true); }
