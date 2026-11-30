@@ -611,6 +611,7 @@ function vHome() {
   <div class="stat"><span class="sv">${Object.keys(S.badges).length}</span><span class="sl">${tx('Abzeichen', 'badges')}</span></div>
  </div>
  <a class="gpcta" href="#gp1"><span class="mixi" aria-hidden="true">🎯</span><span><b>${tx('Prüfung Teil 1', 'Exam part 1')}</b><span>${S.exam && S.exam.date ? (d => d >= 0 ? tx(`Noch ${d} Tage · Probeprüfung, Fachgespräch, Lernzettel`, `${d} days left · mock exam, discussion, notes`) : tx('Probeprüfung, Fachgespräch, Lernzettel', 'Mock exam, discussion, notes'))(Math.round((new Date(S.exam.date + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5)) : tx('Probeprüfung, Fachgespräch, Fehlerkiste, Lernzettel', 'Mock exam, discussion, mistake box, notes')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
+ ${examCard()}
  ${backupCard()}
  ${countdownCard(nextDate())}
  <div class="grid pgrid">${playerCard()}${questCard()}</div>
@@ -649,7 +650,8 @@ function examBlock() {
 function vFields() {
  return `<h1>${tx('Lernfelder', 'Learning fields')}</h1>
  <p class="note box">${tx('Grundlage ist der bundesweite KMK-Rahmenlehrplan (2007). Das ist kein Stunden- oder Blockplan des BBBK Duisburg – Reihenfolge und Inhalte im Unterricht können abweichen. Eigene Unterrichtsinhalte können später ergänzt werden.', 'Based on the nationwide KMK framework curriculum (2007). Not a timetable of BBBK Duisburg – order and content in class may differ. Your own class content can be added later.')}</p>${srcChips(['rlp1'])}
- ${[1, 2, 3, 4].map(y => `<h2 class="sec">${tx(`${y}. Ausbildungsjahr`, `Year ${y}`)}</h2><div class="lfgrid">${KC.FIELDS.filter(f => f[1] === y).map(f => lfTile(f[0])).join('')}</div>`).join('')}`;
+ ${[1, 2, 3, 4].map(y => `<h2 class="sec">${tx(`${y}. Ausbildungsjahr`, `Year ${y}`)}</h2><div class="lfgrid">${KC.FIELDS.filter(f => f[1] === y).map(f => lfTile(f[0])).join('')}</div>`).join('')}
+ <section class="card"><h2>📄 ${tx('Lernzettel als PDF (für Goodnotes)', 'Study notes as PDF (for Goodnotes)')}</h2><p class="muted small">${tx('Ein PDF pro Lernfeld mit Fragen, Antworten, Formeln, Begriffen, Notizlinien und Quellen. Oder alles für Teil 1 in einem:', 'One PDF per field with questions, answers, formulas, terms, note lines and sources. Or everything for part 1 in one:')} <a href="lernzettel-gp1.pdf" target="_blank" rel="noopener">${tx('Gesamt LF 1–10', 'All LF 1–10')}</a></p><div class="pdfchips">${KC.FIELDS.map(f => `<a class="btn small" href="pdf/lernzettel-lf${f[0]}.pdf" target="_blank" rel="noopener" aria-label="${tx('Lernzettel Lernfeld', 'Study notes field')} ${f[0]}">LF ${f[0]}</a>`).join('')}</div></section>`;
 }
 
 function vLf(n) {
@@ -663,6 +665,7 @@ function vLf(n) {
   <a class="act a3" href="#spiel-wf-${n}"><span aria-hidden="true">👍</span><b>${tx('Wahr oder falsch', 'True or false')}</b><span>${tx('Wischen oder tippen', 'Swipe or tap')}</span></a>
   ${calcs.length ? `<a class="act a4" href="#spiel-rechnen-${n}"><span aria-hidden="true">🧮</span><b>${tx('Rechentrainer', 'Calculation trainer')}</b><span>${calcs.length} ${tx('Aufgabentypen, endlos', 'task types, endless')}</span></a>` : ''}
   ${terms.length >= 3 ? `<a class="act a5" href="#spiel-memory-${n}"><span aria-hidden="true">🧠</span><b>Memory</b><span>${terms.length} ${tx('Begriffe', 'terms')}</span></a>` : ''}
+  <a class="act a6" href="pdf/lernzettel-lf${n}.pdf" target="_blank" rel="noopener"><span aria-hidden="true">📄</span><b>${tx('Lernzettel-PDF', 'Study notes PDF')}</b><span>${tx(`Nur LF ${n} – für Goodnotes`, `LF ${n} only – for Goodnotes`)}</span></a>
   ${sorts.map(s => `<a class="act a6" href="#spiel-sortieren-${KC.SORTS.indexOf(s)}"><span aria-hidden="true">🗂️</span><b>${tx('Sortieren', 'Sort')}</b><span>${esc(L(s.title))}</span></a>`).join('')}
  </div>
  ${n === 1 ? `<h2 class="sec">${tx('Lektionen', 'Lessons')}</h2><ol class="units">${UN.map((u, i) => `<li><a href="#lf1-${u.id}" class="${unitDone(u) ? 'done' : ''}"><span class="un">${unitDone(u) ? '✓' : i + 1}</span><span>${esc(L(u.title))}</span></a></li>`).join('')}</ol>` : `<h2 class="sec">${tx('Lektionen', 'Lessons')}</h2><ol class="units">${CHAPS[n].map((c, i) => `<li><a href="#lek-${n}-${i}" class="${chDone(c) ? 'done' : ''}"><span class="un">${chDone(c) ? '✓' : i + 1}</span><span>${esc(L(c.t))}<small class="muted"> · ${chCards(c).length} ${tx('Karten', 'cards')}</small></span></a></li>`).join('')}</ol><p class="muted small">${tx('Die Kapitel bestehen aus den geprüften Fragen und Begriffen dieses Lernfelds – jede Karte mit Quelle.', 'Chapters are built from the checked questions and terms of this field – every card sourced.')}</p>`}
@@ -1266,6 +1269,7 @@ function srsUpd(id, ok) {
  S.box = S.box || {}; const b = S.box[id] || { b: 0 }, nb = ok ? Math.min(5, (b.b || 0) + 1) : 1;
  S.box[id] = { b: nb, due: dPlus(today(), ok ? BOXI[nb] : 1) };
  S.hist = S.hist || {}; S.hist[today()] = (S.hist[today()] || 0) + 1;
+ { const q = POOLID()[id]; if (q) { if (!S.hlf || S.hlf.d !== today()) S.hlf = { d: today(), n: {} }; S.hlf.n[q.lf] = (S.hlf.n[q.lf] || 0) + 1; } }
  const ks = Object.keys(S.hist); if (ks.length > 70) ks.sort().slice(0, ks.length - 70).forEach(k => delete S.hist[k]);
 }
 const boxCounts = () => { const c = [0, 0, 0, 0, 0, 0], due = []; const t = today(); [...POOL, ...WPOOL].forEach(q => { const b = (S.box || {})[q.id]; if (b) { c[b.b]++; if (b.due <= t) due.push(q); } }); return { c, due }; };
@@ -1274,6 +1278,36 @@ function karteiHead() {
  const { c, due } = boxCounts();
  return `<div class="kbox" aria-label="${tx('Karteikasten', 'Card box')}">${[1, 2, 3, 4, 5].map(i => `<div class="kfach kf${i}"><b>${c[i]}</b><span>${tx('Fach', 'Box')} ${i}</span><small>${BOXI[i]} ${tx(BOXI[i] === 1 ? 'Tag' : 'Tage', BOXI[i] === 1 ? 'day' : 'days')}</small></div>`).join('')}</div>
  <p class="muted small">${tx(`Heute fällig: ${due.length}. Richtig → ein Fach weiter, später wieder dran. Falsch → zurück in Fach 1, morgen wieder.`, `Due today: ${due.length}. Right → next box, back later. Wrong → box 1, again tomorrow.`)}</p>`;
+}
+let _pid = null; const POOLID = () => _pid || (_pid = Object.fromEntries(POOL.map(q => [q.id, q])));
+/* Prüfungs-Countdown mit Tagesplan: täglich die schwächsten Lernfelder, Tagesziel aus offenen Fragen ÷ Resttage (eigene Rechnung der App) */
+function examPlan() {
+ const ex = (S.exam && S.exam.date) || '2027-04-14', t = today(), days = Math.round((new Date(ex + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+ const lfs = KC.FIELDS.filter(f => f[0] <= gpScope()).map(f => { const qs = byLf(f[0]), ok = qs.filter(q => S.q[q.id]).length, bad = qs.filter(q => S.wrong[q.id]).length; return { n: f[0], all: qs.length, ok, bad, open: qs.length - ok, p: qs.length ? ok / qs.length : 0, h: f[2] }; });
+ const all = lfs.reduce((a, x) => a + x.all, 0), ok = lfs.reduce((a, x) => a + x.ok, 0), open = all - ok;
+ const score = x => (1 - x.p) * (0.6 + x.h / 160) + Math.min(x.bad, 20) * 0.02;
+ const ranked = [...lfs].sort((a, b) => score(b) - score(a)), dayNo = Math.floor(new Date(t + 'T12:00:00') / 864e5);
+ const top = ranked.slice(0, Math.min(4, ranked.length));
+ if (!S.focus || S.focus.d !== t || S.focus.sc !== gpScope()) { S.focus = { d: t, sc: gpScope(), a: top[dayNo % top.length].n, b: top[(dayNo + 1) % top.length].n }; save(); }
+ const f1 = lfs.find(x => x.n === S.focus.a) || top[0], f2 = lfs.find(x => x.n === S.focus.b) || top[1];
+ const goal = days > 0 ? Math.min(40, Math.max(10, Math.ceil(open * 1.3 / Math.max(1, days)))) : 10, did = (S.hist || {})[t] || 0;
+ const hl = S.hlf && S.hlf.d === t ? S.hlf.n : {}, { due } = boxCounts(), final = days <= 21;
+ const tasks = [
+  { href: `#ueben-${f1.n}`, ic: '🎯', t: tx(`Schwerpunkt heute: LF ${f1.n} – 10 Fragen`, `Today’s focus: LF ${f1.n} – 10 questions`), sub: `${esc(fieldTitle(f1.n))} · ${Math.round(f1.p * 100)} % ${tx('sicher', 'mastered')}`, done: (hl[f1.n] || 0) >= 10, prog: Math.min(10, hl[f1.n] || 0) + '/10' },
+  { href: '#spiel-kartei', ic: '🗃️', t: tx(`Karteikasten: ${due.length} fällige Karten`, `Card box: ${due.length} due`), sub: tx('Wiederholen, was bald vergessen wird', 'Review before you forget'), done: !due.length, prog: '' },
+  final ? { href: '#spiel-gp', ic: '📝', t: tx('Probeprüfung schreiben', 'Take a mock exam'), sub: tx('Letzte 3 Wochen: unter Prüfungsbedingungen üben', 'Final 3 weeks: practise under exam conditions'), done: (S.gpRes || []).some(r => r.d === t), prog: '' }
+   : f2 && f2.n !== f1.n ? { href: `#ueben-${f2.n}`, ic: '➕', t: tx(`Zweites Lernfeld: LF ${f2.n} – 5 Fragen`, `Second field: LF ${f2.n} – 5 questions`), sub: esc(fieldTitle(f2.n)), done: (hl[f2.n] || 0) >= 5, prog: Math.min(5, hl[f2.n] || 0) + '/5' }
+   : { href: '#spiel-fehler', ic: '🧯', t: tx('Fehlerkiste leeren', 'Clear mistake box'), sub: '', done: false, prog: '' }
+ ];
+ return { ex, days, ready: all ? Math.round(ok / all * 100) : 0, open, goal, did, tasks, weak: ranked.slice(0, 3) };
+}
+function examCard(full) {
+ const P = examPlan(); if (P.days < 0) return '';
+ const set = !!(S.exam && S.exam.date), pct = Math.min(100, Math.round(P.did / P.goal * 100)), nDone = P.tasks.filter(x => x.done).length;
+ return `<section class="card excard"><div class="exhead"><div class="exring" style="--p:${P.ready}"><b>${P.days}</b><span>${tx(P.days === 1 ? 'Tag' : 'Tage', P.days === 1 ? 'day' : 'days')}</span></div><div><h2>${tx('Bis zur Prüfung Teil 1', 'Until exam part 1')}</h2><p class="small">${fmtDate(P.ex)}${set ? '' : ` · <a href="#gp1">${tx('Termin prüfen', 'check date')}</a>`} · ${tx('Lernstand', 'progress')} <b>${P.ready} %</b> (LF 1–${gpScope()})</p>
+ <div class="exgoal"><span>${tx('Tagesziel', 'Daily goal')}: <b>${P.did}/${P.goal}</b> ${tx('Antworten', 'answers')}</span>${bar(pct)}</div></div></div>
+ <ol class="extasks">${P.tasks.map((x, i) => `<li class="${x.done ? 'done' : ''}" style="--i:${i}"><a href="${x.href}"><span class="exi" aria-hidden="true">${x.done ? '✅' : x.ic}</span><span><b>${x.t}</b>${x.sub ? `<small>${x.sub}</small>` : ''}</span>${x.prog ? `<em>${x.prog}</em>` : ''}</a></li>`).join('')}</ol>
+ <p class="muted small">${nDone === P.tasks.length ? `🎉 ${tx('Tagesplan geschafft!', 'Daily plan done!')} ` : ''}${tx(`Noch ${P.open} Fragen offen. Die App wechselt täglich zwischen deinen schwächsten Lernfeldern – eigene Rechnung, kein offizieller Plan.`, `${P.open} questions open. The app rotates daily between your weakest fields – the app’s own calculation, not an official plan.`)}${full ? '' : ` <a href="#lernplan">${tx('Wochenplan', 'Weekly plan')} →</a>`}</p></section>`;
 }
 /* Lernplan bis zur Prüfung: eigener Vorschlag */
 function planData() {
@@ -1295,10 +1329,7 @@ function vPlanPage() {
  const P = planData(), t = today(), { due } = boxCounts();
  const cur = P.weeks.find(w => w.st <= t && t <= w.end) || P.weeks[0];
  return `<h1>${tx('Lernplan', 'Study plan')}</h1><p class="lead">${tx(`Noch ${P.days} Tage bis ${fmtDate(P.ex)}. Lernfelder mit mehr Stunden und weniger Fortschritt bekommen mehr Zeit; die letzten Wochen sind für Probeprüfungen.`, `${P.days} days until ${fmtDate(P.ex)}. Fields with more hours and less progress get more time; the last weeks are for mock exams.`)}</p>
- <section class="card today-plan"><h2>${tx('Heute', 'Today')}</h2><ol class="tplan">
-  <li><a href="#spiel-kartei">🗃️ ${tx(`Karteikasten: ${due.length} fällige Karten`, `Card box: ${due.length} due cards`)}</a></li>
-  ${cur.lf ? `<li><a href="#wissen-${cur.lf}">📚 ${tx('Lernzettel', 'Notes')} LF ${cur.lf}: ${esc(fieldTitle(cur.lf))}</a></li><li><a href="#ueben-${cur.lf}">✍️ ${tx('10 Fragen', '10 questions')} LF ${cur.lf}</a></li>` : `<li><a href="#spiel-gp">📝 ${tx('Probeprüfung', 'Mock exam')}</a></li><li><a href="#spiel-fehler">🧰 ${tx('Fehlerkiste', 'Mistake box')}</a></li>`}
-  <li><a href="#spiel-rechnen${cur.lf ? '-' + cur.lf : ''}">🧮 ${tx('5 Rechenaufgaben', '5 calculations')}</a></li></ol></section>
+ ${examCard(true)}
  <h2 class="sec">${tx('Wochen bis zur Prüfung', 'Weeks until the exam')}</h2>
  <ol class="wplan">${P.weeks.map((w, i) => { const on = w === cur, past = w.end < t, done = (S.plan || {})[w.st]; return `<li class="${on ? 'now' : ''} ${past ? 'past' : ''} ${done ? 'done' : ''}" style="--i:${i}"><button class="wchk" data-wplan="${w.st}" aria-pressed="${!!done}" aria-label="${tx('Woche erledigt', 'Week done')}">${done ? '✓' : ''}</button><div><small>${fmtDate(w.st)} – ${fmtDate(w.end)}</small><b>${w.lf ? `LF ${w.lf} · ${esc(fieldTitle(w.lf))}` : tx('Probeprüfungen, Fehlerkiste, Fachgespräch', 'Mock exams, mistake box, discussion')}</b>${w.lf ? `<span class="wl"><a href="#wissen-${w.lf}">${tx('Lernen', 'Learn')}</a> · <a href="#ueben-${w.lf}">${tx('Üben', 'Practise')}</a></span>` : `<span class="wl"><a href="#spiel-gp">${tx('Probeprüfung', 'Mock exam')}</a> · <a href="#spiel-fach">${tx('Fachgespräch', 'Discussion')}</a></span>`}</div></li>`; }).join('')}</ol>
  <p class="note">${tx('Eigener Vorschlag der App, kein offizieller Plan. Lernfelder für Teil 1 und Stundenwerte laut Lehrplan; Termin aus deinen Einstellungen (sonst 14.04.2027 laut BBBK-Blockplan). Umfang LF 1–5 oder 1–10 stellst du auf der Prüfungsseite ein.', 'The app’s own suggestion, not an official plan. Fields for part 1 and hours from the curriculum; date from your settings (otherwise 14 April 2027 from the BBBK schedule). Set scope LF 1–5 or 1–10 on the exam page.')}</p>${srcChips(['llp', 'bbbk'])}`;
@@ -1788,10 +1819,63 @@ function vTermine() {
 /* ---------- Eigene Materialien → Lernkarten (regelbasiert, ohne KI) ---------- */
 const STOP = new Set('Der Die Das Ein Eine Einer Eines Dem Den Des Und Oder Aber Wenn Weil Dann Dabei Damit Diese Dieser Dieses Bei Mit Von Für Aus Nach Zum Zur Im In An Auf Es Er Sie Wir Man Hier Dort Auch Noch Nicht Kein Keine Wie Was Wer Wo Alle Jede Jeder Beim Durch Über Unter Zwischen Somit Also Außerdem Beispiel Zum Hinweis Achtung Seite Kapitel'.split(' '));
 const NUMRE = /(\d+(?:[.,]\d+)?)\s?(°C|K|bar|mbar|Pa|kPa|V|kV|mV|A|mA|W|kW|Wh|kWh|Hz|Ω|kΩ|µF|mm²|mm|cm|m³\/h|m³|m²|m|kg|g|l|h|min|s|%|°)(?![\wäöüß])/;
-function readTextFiles(files, done, err) {
+/* Text aus .txt, PDF (pdf.js) und Fotos (Tesseract-OCR) – alles läuft auf dem Gerät */
+const isPdf = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name);
+function tidyText(t) {
+ return t.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/(\p{Ll})-\n(\p{Ll})/gu, '$1$2').replace(/([^\n.:!?;])\n(?=\p{Ll})/gu, '$1 ').replace(/\n{3,}/g, '\n\n').split('\n').map(l => l.trim()).join('\n').trim();
+}
+let PDFJS = null;
+async function pdfLib() { if (!PDFJS) { PDFJS = await import('./lib/pdf.mjs'); PDFJS.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.mjs', location.href).href; } return PDFJS; }
+let OCRW = null;
+function ocrImage(blob, prog) {
+ return new Promise(async (res, rej) => {
+  if (!OCRW) OCRW = new Worker('lib/ocr-worker.js');
+  OCRW.onmessage = e => { const m = e.data; if (m.t === 's') prog(m.s === 'load' ? tx('Texterkennung wird geladen …', 'Loading text recognition …') : tx('Text wird erkannt …', 'Recognising text …')); else if (m.t === 'p') prog(`${tx('Text wird erkannt', 'Recognising text')} … ${Math.round(m.p * 100)} %`); else if (m.t === 'done') res(m.text || ''); else if (m.t === 'err') rej(new Error(m.e)); };
+  OCRW.onerror = () => { OCRW = null; rej(new Error('worker')); };
+  OCRW.postMessage({ img: await blob.arrayBuffer() });
+ });
+}
+async function imgToPng(src, max) {
+ const bmp = src instanceof HTMLCanvasElement ? src : await createImageBitmap(src, { imageOrientation: 'from-image' });
+ const sc = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+ c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+ const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.filter = 'grayscale(1) contrast(1.3)'; g.drawImage(bmp, 0, 0, c.width, c.height);
+ return new Promise(r => c.toBlob(r, 'image/png'));
+}
+async function pdfText(file, prog) {
+ const lib = await pdfLib(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise, n = Math.min(doc.numPages, 40), out = [];
+ let ocrPages = 0;
+ for (let p = 1; p <= n; p++) {
+  prog(`${file.name}: ${tx('Seite', 'page')} ${p}/${n}`);
+  const page = await doc.getPage(p), tc = await page.getTextContent();
+  let t = tc.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('');
+  if (t.replace(/\s/g, '').length < 25 && ocrPages < 10) { /* gescannte Seite: als Bild erkennen */
+   ocrPages++;
+   const vp = page.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+   await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+   t = await ocrImage(await imgToPng(c, 2200), m => prog(`${file.name}, ${tx('Seite', 'page')} ${p}: ${m}`));
+  }
+  out.push(t);
+ }
+ return { text: tidyText(out.join('\n\n')), more: doc.numPages > n, ocr: ocrPages };
+}
+async function readTextFiles(files, done, err, prog = () => { }) {
  const list = [...files].slice(0, 20);
- if (list.some(f => f.size > 400000)) return err(tx('Eine Datei ist zu groß (max. 400 KB pro Datei).', 'A file is too large (max. 400 KB each).'));
- Promise.all(list.map(f => new Promise(res => { const r = new FileReader(); r.onload = () => res({ name: f.name, text: String(r.result) }); r.onerror = () => res({ name: f.name, text: '' }); r.readAsText(f); }))).then(done);
+ if (list.some(f => !isPdf(f) && !isImg(f) && f.size > 400000)) return err(tx('Eine Textdatei ist zu groß (max. 400 KB pro Datei).', 'A text file is too large (max. 400 KB each).'));
+ if (list.some(f => f.size > 25e6)) return err(tx('Eine Datei ist zu groß (max. 25 MB).', 'A file is too large (max. 25 MB).'));
+ const rs = [];
+ for (const f of list) {
+  try {
+   if (isPdf(f)) { const r = await pdfText(f, prog); rs.push({ name: f.name, text: r.text, ocr: r.ocr > 0, more: r.more }); }
+   else if (isImg(f)) { prog(`${f.name}: ${tx('Bild wird vorbereitet …', 'Preparing image …')}`); const t = await ocrImage(await imgToPng(f, 2200), m => prog(`${f.name}: ${m}`)); rs.push({ name: f.name, text: tidyText(t), ocr: true }); }
+   else rs.push({ name: f.name, text: await f.text() });
+  } catch (e) { rs.push({ name: f.name, text: '', fail: true }); }
+ }
+ done(rs);
+}
+function readInfo(rs) {
+ const fail = rs.filter(r => r.fail || !r.text.trim()), ocr = rs.some(r => r.ocr && r.text.trim()), more = rs.some(r => r.more);
+ return `<p class="muted small">${rs.length - fail.length} ${tx(rs.length - fail.length === 1 ? 'Datei gelesen' : 'Dateien gelesen', 'file(s) read')}.${ocr ? ` <b>${tx('Text aus Fotos/Scans wurde automatisch erkannt – bitte kurz prüfen und Fehler korrigieren.', 'Text from photos/scans was recognised automatically – please check and fix errors.')}</b>` : ''}${more ? ` ${tx('Nur die ersten 40 Seiten wurden gelesen.', 'Only the first 40 pages were read.')}` : ''}</p>${fail.length ? `<p class="not">${tx('Kein Text gefunden in', 'No text found in')}: ${fail.map(r => esc(r.name)).join(', ')}${tx(' – Handschrift kann die App leider nicht lesen.', ' – the app cannot read handwriting.')}</p>` : ''}`;
 }
 function makeCards(text, matId) {
  const cards = [], seen = new Set(), add = c => { const k = c.q + '|' + c.a; if (!seen.has(k) && cards.length < 80) { seen.add(k); cards.push(Object.assign({ id: uid(), mat: matId, ok: 0, bad: 0 }, c)); } };
@@ -1859,13 +1943,13 @@ function vEigene() {
   <label>${tx('Titel', 'Title')}<input name="t" required maxlength="60" placeholder="${tx('z. B. Mitschrift Löten', 'e.g. Notes on soldering')}"></label>
   <label>${tx('Lernfeld (optional)', 'Field (optional)')}<select name="lf"><option value="">–</option>${KC.FIELDS.map(f => `<option value="${f[0]}">LF ${f[0]}</option>`).join('')}</select></label>
   <label class="full">${tx('Text', 'Text')}<textarea name="x" rows="8" maxlength="20000" placeholder="${tx('Text hier einfügen …\nz. B.\nHartlöten: Löten über 450 °C mit Hartlot.\nDer Überdruck wird mit dem Manometer gemessen.', 'Paste text here …')}"></textarea></label>
-  <label class="full">${tx('… oder Textdateien laden (.txt, .md, .csv – auch mehrere auf einmal)', '… or load text files (.txt, .md, .csv – several at once)')}<input type="file" id="matfile" multiple accept=".txt,.md,.csv,text/plain"></label>
+  <label class="full">${tx('… oder Dateien laden: Text, PDF oder Fotos (auch mehrere auf einmal)', '… or load files: text, PDF or photos (several at once)')}<input type="file" id="matfile" multiple accept=".txt,.md,.csv,text/plain,.pdf,application/pdf,image/*"></label>
   <button class="btn pri" type="submit">✨ ${tx('Lernkarten erzeugen', 'Create flashcards')}</button></form>
-  <p class="note">${tx('PDFs und Fotos kann die App noch nicht lesen. Tipp: In Goodnotes oder im PDF-Viewer Text markieren, kopieren und hier einfügen.', 'The app cannot read PDFs or photos yet. Tip: select and copy text in Goodnotes or a PDF viewer and paste it here.')}</p><div id="matmsg" aria-live="polite"></div></details>
+  <p class="note">${tx('PDFs und Fotos von gedruckten Arbeitsblättern liest die App direkt auf deinem Handy aus – nichts wird hochgeladen. Beim ersten Foto lädt sie einmalig die Texterkennung (ca. 4 MB). Handschrift kann sie nicht lesen. Prüf den erkannten Text, bevor du Karten erzeugst.', 'The app reads PDFs and photos of printed worksheets right on your phone – nothing is uploaded. The first photo loads text recognition once (about 4 MB). It cannot read handwriting. Check the recognised text before creating cards.')}</p><div id="matmsg" aria-live="polite"></div></details>
  ${O.mats.length ? `<details class="card"><summary><h2>✍️ ${tx('Karte selbst schreiben', 'Write a card yourself')}</h2></summary><form id="cardf" class="dform"><label class="full">${tx('Frage', 'Question')}<input name="q" required maxlength="200"></label><label class="full">${tx('Antwort', 'Answer')}<input name="a" required maxlength="200"></label><label>${tx('Material', 'Material')}<select name="m">${O.mats.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join('')}</select></label><button class="btn pri" type="submit">${tx('Karte speichern', 'Save card')}</button></form></details>` : ''}
  ${O.mats.map((m, i) => { const cs = O.cards.filter(c => c.mat === m.id), known = cs.filter(c => c.ok > c.bad).length; return `<section class="card mat" style="--i:${i}"><div class="matrow"><div><h2>${esc(m.title)}</h2><p class="muted small">${m.lf ? `LF ${m.lf} · ` : ''}${m.parts > 1 ? `${m.parts} ${tx('Texte', 'texts')} · ` : ''}${cs.length} ${tx('Karten', 'cards')} · ${known} ${tx('sicher', 'known')} · ${fmtDate(m.date)}</p></div><a class="btn pri" href="#eigene-ueben-${m.id}">▶ ${tx('Üben', 'Practise')}</a></div>${bar(cs.length ? known / cs.length * 100 : 0)}
  <details class="matcards"><summary>${tx('Karten ansehen und bearbeiten', 'View and edit cards')}</summary><ul class="clist">${cs.map(c => `<li><div><b>${esc(c.q)}</b><span class="okt">✓ ${esc(c.a)}</span>${c.type === 'mc' ? `<small class="muted">${tx('Auswahl', 'choices')}: ${c.opts.map(esc).join(' · ')}</small>` : ''}</div><button class="btn small ghost" data-delcard="${c.id}" aria-label="${tx('Karte löschen', 'Delete card')}">🗑</button></li>`).join('')}</ul></details>
- <details class="matcards addmore"><summary>➕ ${tx('Weiteren Text oder Dateien hinzufügen', 'Add more text or files')}</summary><form class="dform addf" data-addmat="${m.id}"><label class="full">${tx('Text', 'Text')}<textarea name="x" rows="5" maxlength="20000" placeholder="${tx('Neuen Text einfügen …', 'Paste new text …')}"></textarea></label><label class="full">${tx('… oder Textdateien laden (mehrere möglich)', '… or load text files (several allowed)')}<input type="file" class="addfile" multiple accept=".txt,.md,.csv,text/plain"></label><button class="btn pri" type="submit">✨ ${tx('Karten ergänzen', 'Add cards')}</button><div class="addmsg" aria-live="polite"></div></form></details>
+ <details class="matcards addmore"><summary>➕ ${tx('Weiteren Text oder Dateien hinzufügen', 'Add more text or files')}</summary><form class="dform addf" data-addmat="${m.id}"><label class="full">${tx('Text', 'Text')}<textarea name="x" rows="5" maxlength="20000" placeholder="${tx('Neuen Text einfügen …', 'Paste new text …')}"></textarea></label><label class="full">${tx('… oder Dateien laden: Text, PDF oder Fotos', '… or load files: text, PDF or photos')}<input type="file" class="addfile" multiple accept=".txt,.md,.csv,text/plain,.pdf,application/pdf,image/*"></label><button class="btn pri" type="submit">✨ ${tx('Karten ergänzen', 'Add cards')}</button><div class="addmsg" aria-live="polite"></div></form></details>
  <div class="row"><button class="btn small ghost" data-delmat="${m.id}">🗑 ${tx('Material löschen', 'Delete material')}</button></div></section>`; }).join('')}
  <p class="muted small">${tx('Speicher belegt', 'Storage used')}: ${Math.round(used / 1024)} KB ${tx('von ca. 5000 KB', 'of approx. 5000 KB')}</p>`;
 }
@@ -2276,8 +2360,13 @@ view.addEventListener('input', e => {
 view.addEventListener('change', e => {
  if (e.target.id === 'usel') { UC.u = e.target.value; $('#uout').innerHTML = unitList(); return; }
  if (e.target.id === 'impf' && e.target.files[0]) importState(e.target.files[0]);
- if (e.target.id === 'matfile' && e.target.files.length) { const fls = e.target.files; readTextFiles(fls, rs => { const ta = view.querySelector('#matf textarea'), ti = view.querySelector('#matf [name=t]'); const joined = rs.map(r => r.text.trim()).filter(Boolean).join('\n\n'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n\n' : '') + joined; ta.value = ta.value.slice(0, 20000); if (!ti.value) ti.value = rs[0].name.replace(/\.[^.]+$/, '').slice(0, 60); $('#matmsg').innerHTML = `<p class="muted small">${rs.length} ${tx(rs.length > 1 ? 'Dateien geladen' : 'Datei geladen', rs.length > 1 ? 'files loaded' : 'file loaded')}</p>`; }, m => { $('#matmsg').innerHTML = `<p class="not">${m}</p>`; }); }
- if (e.target.classList.contains('addfile') && e.target.files.length) { const fm = e.target.closest('form'), msg = fm.querySelector('.addmsg'); readTextFiles(e.target.files, rs => { const ta = fm.querySelector('textarea'), joined = rs.map(r => r.text.trim()).filter(Boolean).join('\n\n'); ta.value = ((ta.value.trim() ? ta.value.trim() + '\n\n' : '') + joined).slice(0, 20000); msg.innerHTML = `<p class="muted small">${rs.length} ${tx(rs.length > 1 ? 'Dateien geladen' : 'Datei geladen', rs.length > 1 ? 'files loaded' : 'file loaded')} – ${tx('jetzt „Karten ergänzen“ tippen.', 'now tap “Add cards”.')}</p>`; }, m => { msg.innerHTML = `<p class="not">${m}</p>`; }); }
+ if ((e.target.id === 'matfile' || e.target.classList.contains('addfile')) && e.target.files.length) {
+  const inp = e.target, fm = inp.closest('form'), msg = inp.id === 'matfile' ? $('#matmsg') : fm.querySelector('.addmsg'), ta = fm.querySelector('textarea'), ti = fm.querySelector('[name=t]'), btn = fm.querySelector('[type=submit]');
+  btn.disabled = true; inp.disabled = true; msg.innerHTML = `<p class="muted small" role="status">⏳ ${tx('Dateien werden gelesen …', 'Reading files …')}</p>`;
+  readTextFiles(inp.files, rs => { const joined = rs.map(r => r.text.trim()).filter(Boolean).join('\n\n'); ta.value = ((ta.value.trim() ? ta.value.trim() + '\n\n' : '') + joined).slice(0, 20000); if (ti && !ti.value && rs[0]) ti.value = rs[0].name.replace(/\.[^.]+$/, '').slice(0, 60); btn.disabled = false; inp.disabled = false; inp.value = ''; msg.innerHTML = readInfo(rs) + (inp.id === 'matfile' ? '' : `<p class="muted small">${tx('Jetzt „Karten ergänzen“ tippen.', 'Now tap “Add cards”.')}</p>`); },
+   m => { btn.disabled = false; inp.disabled = false; msg.innerHTML = `<p class="not">${m}</p>`; },
+   t => { msg.innerHTML = `<p class="muted small" role="status">⏳ ${esc(t)}</p>`; });
+ }
  if (e.target.id === 'sndc') { S.snd = e.target.checked; save(); if (S.snd) tone('ok'); }
  if (e.target.id === 'vibc') { S.vib = e.target.checked; save(); buzz(30); }
  if (e.target.id === 'rmc') { S.rm = e.target.checked; save(); applyRM(); render(true); }
