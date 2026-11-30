@@ -2426,5 +2426,15 @@ if (!reduce()) { view.querySelectorAll('.rv').forEach(e => e.classList.remove('r
 loadDir().then(() => { if (route().r === 'profil') render(true); snapshot(); }); askPersist();
 addEventListener('visibilitychange', () => { if (document.hidden) snapshot(); });
 setTimeout(async () => { await offerRestore(); onboarding(); dailyLogin(); }, reduce() ? 0 : 450);
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+ const hadSW = !!navigator.serviceWorker.controller, t0 = Date.now(); let reloading = false;
+ navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});
+ navigator.serviceWorker.addEventListener('controllerchange', () => {
+  if (!hadSW || reloading) return;
+  const busy = RUN || TF || MEM || CALC || SORT || FACH || OWNRUN;
+  if (Date.now() - t0 < 20000 && !busy) { reloading = true; try { sessionStorage.setItem('kc-upd', '1'); } catch (e) { } location.reload(); }
+  else toast(`🔄 ${tx('Update geladen – App neu öffnen, um es zu nutzen', 'Update ready – reopen the app to use it')}`, 'badge');
+ });
+ try { if (sessionStorage.getItem('kc-upd')) { sessionStorage.removeItem('kc-upd'); setTimeout(() => toast(`✅ ${tx('App aktualisiert', 'App updated')}`, 'badge'), 800); } } catch (e) { }
+}
 }
