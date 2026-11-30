@@ -1033,3 +1033,6 @@ KC.LEK[17].push(['Wiederkehrende Prüfung nach DGUV Vorschrift 3','Recurring tes
 S.vbgp = { t: 'VBG: Prüfempfehlungen (Tabelle)', u: 'https://cdn.vbg.de/media/d0c98190242d49a384a1fe7c27afad8b/dld:attachment/fi_pruefempf_table_puv.pdf', w: d('Prüffristen für Druckanlagen und elektrische Betriebsmittel', 'Test intervals for pressure plant and electrical equipment (German)'), time: true };
 KC.Q.push({ lf: 17, src: ['vbgp'], q: d('Nach welcher Verordnung werden Druckanlagen und Druckbehälter wiederkehrend geprüft?', 'Under which ordinance are pressure plants and vessels tested periodically?'), o: [d('Betriebssicherheitsverordnung (BetrSichV)', 'Industrial Safety Ordinance (BetrSichV)'), d('ElektroG', 'ElektroG'), d('Altölverordnung', 'Waste Oil Ordinance')], a: 0, why: d('Je nach Anlage alle 1 bis 10 Jahre durch eine zur Prüfung befähigte Person; mit Bescheinigung.', 'Every 1 to 10 years depending on plant, by a competent person; with certificate.') });
 })();
+
+/* Sättigungswerte einzelner Kältemittel nicht auswendig abfragen (Wunsch des Nutzers) */
+[[317, 'höchsten Sättigungsdruck'], [551, 'siedet Ammoniak'], [556, 'siedet Propan'], [559, 'Tripelpunkt von CO'], [561, 'CO₂ bei Raumtemperatur zu verflüssigen'], [517, 'flüssiger Stickstoff']].forEach(([i, t]) => { if (KC.Q[i] && KC.Q[i].q.de.includes(t)) KC.Q[i].dup = true; });

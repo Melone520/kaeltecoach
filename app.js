@@ -77,21 +77,7 @@ KC.UMST.forEach((u, i) => POOL.push({ id: `f${i}`, lf: u.lf, gen: 'umst', q: { d
  const D = (de, en) => ({ de, en: en || de }), opt = (t, ok) => ({ t, ok }), add = o => POOL.push(o);
  const nf = (x, l) => { const s = x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(2) : x.toFixed(3); return l === 'de' ? s.replace('.', ',') : s; };
  const ND = x => D(`${nf(x, 'de')} bar`, `${nf(x, 'en')} bar`);
- // NIST: Sättigungsdruck zu Temperatur und umgekehrt
- Object.entries(KC.SAT).forEach(([f, d]) => {
-  const rows = d.res.filter(r => r[0] % 10 === 0 && r[0] >= -30 && r[0] <= 50), keepP = [-20, 0, 20].filter(t => rows.some(r => r[0] === t)), keepM = rows.some(r => r[0] === 40) ? 40 : 0;
-  rows.forEach((r, k) => {
-   const far = rows.filter(x => Math.abs(x[0] - r[0]) >= 20), other = Object.entries(KC.SAT).filter(([g]) => g !== f).map(([, v]) => v.res.find(x => x[0] === r[0])).filter(Boolean).filter(x => Math.abs(x[1] / r[1] - 1) > .25);
-   const ws = shuffle([...far.map(x => x[1]), ...other.map(x => x[1])]).filter((v, i, a) => a.indexOf(v) === i && Math.abs(v / r[1] - 1) > .2).slice(0, 2);
-   if (ws.length < 2) return;
-   if (keepP.includes(r[0])) add({ id: `n${f}${r[0]}`, lf: 6, gen: 'sat', num: { v: r[1], rel: .06, u: 'bar' }, q: D(`${KC.SATN[f]}: Welcher Sättigungsdruck (absolut) gehört zu ${r[0]} °C?`, `${f}: which saturation pressure (absolute) belongs to ${r[0]} °C?`), opts: [opt(ND(r[1]), true), ...ws.map(w => opt(ND(w), false))], why: D(`Laut NIST-Tabelle: ${nf(r[1], 'de')} bar absolut, also etwa ${nf(Math.max(0, r[1] - 1.013), 'de')} bar Überdruck.`, `NIST table: ${nf(r[1], 'en')} bar absolute, i.e. about ${nf(Math.max(0, r[1] - 1.013), 'en')} bar gauge.`), src: ['nist'] });
-   if (r[0] === keepM && r[1] > 1.6) {
-    const pe = r[1] - 1.01325, wt = shuffle(rows.filter(x => Math.abs(x[0] - r[0]) >= 15).map(x => x[0])).slice(0, 2);
-    add({ id: `m${f}${r[0]}`, lf: 10, gen: 'sat', num: { v: r[0], abs: 3, u: '°C' }, q: D(`Anlage mit ${KC.SATN[f]}: Das Manometer zeigt ${nf(pe, 'de')} bar Überdruck. Welche Sättigungstemperatur gehört dazu?`, `System with ${f}: the gauge shows ${nf(pe, 'en')} bar gauge. Which saturation temperature belongs to it?`), opts: [opt(D(`${r[0]} °C`), true), ...wt.map(w => opt(D(`${w} °C`), false))], why: D(`Erst in Absolutdruck umrechnen: ${nf(pe, 'de')} + 1,013 ≈ ${nf(r[1], 'de')} bar. Laut NIST-Tabelle gehört dazu ${r[0]} °C.`, `First convert to absolute: ${nf(pe, 'en')} + 1.013 ≈ ${nf(r[1], 'en')} bar. The NIST table gives ${r[0]} °C.`), src: ['nist'] });
-   }
-  });
-  add({ id: `k${f}`, lf: 6, gen: 'sat', q: D(`Bei welcher Temperatur liegt der kritische Punkt von ${KC.SATN[f]}?`, `At what temperature is the critical point of ${f}?`), opts: shuffle([opt(D(`≈ ${Math.round(d.Tc)} °C`), true), ...shuffle(Object.entries(KC.SAT).filter(([g, v]) => g !== f && Math.abs(v.Tc - d.Tc) > 8).map(([, v]) => opt(D(`≈ ${Math.round(v.Tc)} °C`), false))).slice(0, 2)]), why: D(`NIST: ${String(d.Tc).replace('.', ',')} °C bei ${String(d.pc).replace('.', ',')} bar. Oberhalb davon kann das Kältemittel nicht mehr verflüssigt werden.`, `NIST: ${d.Tc} °C at ${d.pc} bar. Above it the refrigerant can no longer be condensed.`), src: ['nist'] });
- });
+ // Druck-Temperatur-Abfragen (Sättigungswerte auswendig) bewusst entfernt – nachschlagen statt auswendig lernen (Druck-Temperatur-Schieber).
  // Abläufe: Was kommt als Nächstes?
  const SEQLF = { inb: 10, loet: 2, evak: 10, fsr: 4, kuehl: 5, sich: 10, abp: 10 };
  KC.SEQ.forEach(s => s.steps.forEach((st, i) => {
