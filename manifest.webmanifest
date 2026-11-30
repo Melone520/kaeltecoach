@@ -1,9 +1,9 @@
 {
   "name": "KälteCoach",
   "short_name": "KälteCoach",
-  "description": "Lern-App-Prototyp für Mechatroniker/-innen für Kältetechnik",
+  "description": "Lern-App für Mechatroniker/-innen für Kältetechnik",
   "lang": "de",
-  "start_url": "./index.html",
+  "id": "./", "start_url": "./index.html", "orientation": "portrait",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f8fb",

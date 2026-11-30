@@ -732,6 +732,11 @@ html.rm .icicles i::after,html.rm body.frosty::after{display:none}
 .stiers{display:flex;gap:10px;flex-wrap:wrap}.stier{display:flex;flex-direction:column;align-items:center;min-width:84px;padding:10px;border-radius:14px;background:var(--bg);opacity:.45;filter:grayscale(1)}
 .stier span{font-size:30px}.stier.got{opacity:1;filter:none;animation:abin .5s cubic-bezier(.3,1.5,.5,1)}.stier small{color:var(--muted)}
 [hidden]{display:none!important}
+/* App-Gefühl, wenn installiert */
+html{-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:none}
+button,.btn,.chip,.chip2,nav a,.act,.gcard,.mixcta,.opt,.sopt,.tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (display-mode: standalone),(display-mode: fullscreen){footer{display:none}body{padding-top:env(safe-area-inset-top)}}
 html.rm *,html.rm *::before{animation:none!important;transition:none!important}
 @media(max-width:420px){.hbars div{grid-template-columns:44px minmax(0,1fr) 84px;font-size:14px}}
 </style>
@@ -752,7 +757,7 @@ html.rm *,html.rm *::before{animation:none!important;transition:none!important}
  <button class="btn" id="langBtn" type="button">EN</button>
 </header>
 <main id="view" tabindex="-1"></main>
-<footer><a href="#quellen" id="footSrc">Quellen</a> · KälteCoach Prototyp</footer>
+<footer><a href="#quellen" id="footSrc">Quellen</a> · KälteCoach</footer>
 <button id="kaltiBtn" type="button" aria-haspopup="dialog"></button>
 <dialog id="kpanel" aria-labelledby="kt"><div class="kbody"></div></dialog>
 <div id="toasts" class="toasts"></div>
