@@ -381,3 +381,11 @@ add(16, 'Kältemittel-Stoffdaten (NIST)', 'Refrigerant property data (NIST)', 'n
 add(16, 'Abpumpschaltung', 'Pump-down', 'bpd');
 add(17, 'Wartung und Service', 'Maintenance and service', 'dmo dfx sfa');
 })();
+
+/* Doppelte Fragen ausblenden (Position bleibt erhalten, damit gespeicherter Lernfortschritt passt) */
+(() => {
+const dup = ['Welche Aufgabe hat das Flussmittel beim Löten?', 'Was beschreibt die erste Kennziffer im IP-Code?', 'Woran erkennt man Schutzklasse I?', 'Was ist „Inspektion“ nach DIN 31051?', 'Was ist „Instandsetzung“ nach DIN 31051?',
+ 'Bei welcher Temperatur liegt der kritische Punkt von R744 (CO₂)?', 'Welcher Sättigungsdruck gehört bei R134a zu 0 °C?', 'Was ist Inspektion nach DIN 31051?', 'Was ist Verbesserung nach DIN 31051?',
+ 'Wofür steht das „R“ in Kältemittelnamen wie R290?', 'Welche Kältemittel zählen zu den natürlichen Kältemitteln?', 'Welche Wärmeübertragung braucht kein Medium und geht auch durchs Vakuum?'];
+KC.Q.forEach(q => { if (dup.includes(q.q.de)) q.dup = true; });
+})();

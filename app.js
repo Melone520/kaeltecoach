@@ -35,7 +35,7 @@ const applyRM = () => document.documentElement.classList.toggle('rm', reduce());
 const UN = KC.UNITS;
 const POOL = [];
 UN.forEach(u => u.quiz.forEach((q, k) => POOL.push({ id: `${u.id}-${k}`, lf: 1, unit: u.id, q: q.q, opts: q.o.map((o, j) => ({ t: o, ok: j === q.a })), why: q.why, src: q.src })));
-KC.Q.forEach((q, i) => POOL.push({ id: `b${i}`, lf: q.lf, q: q.q, opts: q.o.map((o, j) => ({ t: o, ok: j === q.a })), why: q.why, src: q.src }));
+KC.Q.forEach((q, i) => !q.dup && POOL.push({ id: `b${i}`, lf: q.lf, q: q.q, opts: q.o.map((o, j) => ({ t: o, ok: j === q.a })), why: q.why, src: q.src }));
 const byLf = n => POOL.filter(q => q.lf === n);
 const TERMS = [...KC.TERMS.map(t => Object.assign({ lf: 1 }, t)), ...KC.TERMS2];
 /* Zusätzliche Fragen, automatisch aus geprüften Daten erzeugt:
