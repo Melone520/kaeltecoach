@@ -1104,7 +1104,7 @@ function vGame(R) {
  if (g === 'diag') { if (!DG) newDiag(); return gameHead(g, 0) + vDiag(); }
  if (g === 'ablauf') { if (!AB || AB.k !== n) newAbl(n); return gameHead(g, 0) + vAbl(); }
  if (g === 'plan') { if (!PL || PL.k !== n) newPlan(n); return gameHead(g, 0) + vPlan(); }
- location.hash = 'spiele'; return '';
+ const chk = () => { if (!GAMES.find(x => x.id === g) && !/^#duell-/.test(location.hash)) location.hash = 'spiele'; }; if (document.readyState === 'complete') chk(); else addEventListener('load', chk, { once: true }); return '';
 }
 
 
@@ -2246,7 +2246,7 @@ view.addEventListener('keydown', e => { const h = holdOf(e); if (h && (e.key ===
 view.addEventListener('keyup', e => { const h = holdOf(e); if (h && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); spSet(h.dataset.hold, false); } });
 view.addEventListener('click', e => {
  const t = e.target;
- const opt = t.closest('.opt'); if (opt && !opt.disabled && opt.dataset.ownopt === undefined && opt.dataset.dgd === undefined) { opt.dataset.runJ !== undefined ? answerRun(opt) : answerInline(opt); return; }
+ const opt = t.closest('.opt'); if (opt && !opt.disabled && opt.dataset.ownopt === undefined && opt.dataset.dgd === undefined && opt.dataset.k2 === undefined) { opt.dataset.runJ !== undefined ? answerRun(opt) : answerInline(opt); return; }
  const part = t.closest('.part'); if (part) { partClick(part); return; }
  const gb = t.closest('[data-g]'); if (gb) { playCycle(gb.dataset.g); const f = view.querySelector('.tile'); if (f) f.focus({ preventScroll: true }); return; }
  const tf = t.closest('[data-tf]'); if (tf) { answerTF(tf.dataset.tf === '1'); return; }
@@ -2526,4 +2526,217 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
  });
  try { if (sessionStorage.getItem('kc-upd')) { sessionStorage.removeItem('kc-upd'); setTimeout(() => toast(`✅ ${tx('App aktualisiert', 'App updated')}`, 'badge'), 800); } } catch (e) { }
 }
+
+/* ===== Erweiterungen (Bauteile, Fallgeschichten, Link-Duell, Klassen-Modus) ===== */
+/* KälteCoach – Erweiterungen: Bauteil-Bilder, Fallgeschichten, Duell per Link, Klassen-Modus. Läuft nach app.js. */
+(() => {
+GAMES.splice(GAMES.findIndex(g => g.id === 'mix'), 0,
+ { id: 'bauteil', icon: '📷', t: ['Bauteile erkennen', 'Spot the component'], d: [`${KC.PARTPICS.length} Bauteil-Bilder plus deine eigenen Fotos aus Betrieb und Schule.`, `${KC.PARTPICS.length} component pictures plus your own photos from work and school.`] },
+ { id: 'fall', icon: '🕵️', t: ['Fehlersuche: Fallgeschichten', 'Fault-finding stories'], d: [`${KC.CASES.length} Kundenfälle: Entscheide Schritt für Schritt, was du prüfst.`, `${KC.CASES.length} customer cases: decide step by step what to check.`] },
+ { id: 'linkduell', icon: '🔗', t: ['Duell per Link', 'Duel by link'], d: ['Fordere Mitschüler heraus: gleiche Fragen, Ergebnis per Link vergleichen.', 'Challenge classmates: same questions, compare results by link.'] },
+ { id: 'klasse', icon: '🏫', t: ['Klassen-Modus', 'Class mode'], d: ['Lernstand-Bericht für den Lehrer, Fragen-Pakete teilen und laden.', 'Progress report for your teacher, share and load question packs.'] });
+
+const _route0 = route;
+route = function () { const h = location.hash.slice(1); if (/^duell-[A-Za-z0-9_-]+$/.test(h)) return { r: 'game', g: 'lduell', p: h.slice(6) }; return _route0(); };
+const _vGame0 = vGame;
+vGame = function (R) {
+ if (R.g === 'bauteil') return gameHead('bauteil', 0) + vBT();
+ if (R.g === 'fall') return gameHead('fall', 0) + vFall();
+ if (R.g === 'linkduell') return gameHead('linkduell', 0) + vLD(null);
+ if (R.g === 'lduell') return gameHead('linkduell', 0) + vLD(R.p);
+ if (R.g === 'klasse') return gameHead('klasse', 0) + vKlasse();
+ return _vGame0(R);
+};
+const P = id => KC.PARTPICS.find(x => x.id === id);
+const fileDl = (name, text, type = 'application/json') => { const blob = new Blob([text], { type }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); return blob; };
+async function shareFile(name, text) {
+ try { const f = new File([text], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+ fileDl(name, text); toast(tx('Datei gespeichert – jetzt z. B. per Messenger oder Mail verschicken.', 'File saved – now send it e.g. by messenger or mail.'));
+}
+const slug = s => String(s || 'paket').toLowerCase().replace(/[äöüß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'paket';
+
+/* ---------- 1) Bauteile erkennen + eigene Fotos ---------- */
+let BT = null, PHC = {}; /* PHC: Cache id -> dataURL */
+const PHOTOS = () => (S.photos = S.photos || []);
+async function loadPhotos() { for (const p of PHOTOS()) if (!PHC[p.id]) { try { const o = await IDB.get('kv', 'ph:' + p.id); if (o) PHC[p.id] = o.url; } catch (e) { } } }
+function newBT(mode) {
+ const parts = KC.PARTPICS.map(p => ({ k: 'p', id: p.id, n: L(p.n) })), own = PHOTOS().map(p => ({ k: 'f', id: p.id, n: p.name }));
+ const items = mode === 'own' ? own : mode === 'mix' ? [...parts, ...own] : parts, names = [...new Set([...parts, ...own].map(x => x.n))];
+ const list = shuffle(items).slice(0, 10).map(x => ({ ...x, opts: shuffle([x.n, ...shuffle(names.filter(n => n !== x.n)).slice(0, 3)]) }));
+ BT = { mode, list, i: 0, pick: null, score: 0 };
+}
+function btImg(x) {
+ if (x.k === 'p') return `<div class="btpic" role="img" aria-label="${tx('Zeichnung eines Bauteils', 'Drawing of a component')}">${P(x.id).svg}</div>`;
+ return `<div class="btpic">${PHC[x.id] ? `<img src="${PHC[x.id]}" alt="${tx('Dein Foto', 'Your photo')}">` : `<p class="muted">…</p>`}</div>`;
+}
+function vBT() {
+ const ph = PHOTOS();
+ if (!BT) return `<p class="lead">${tx('Erkennst du das Bauteil? Die Bilder sind eigene Zeichnungen nach echten Bauteilen. Noch besser: Fotografier Bauteile im Betrieb oder in der Schule – die App macht daraus Bildkarten.', 'Can you name the component? Pictures are own drawings of real parts. Even better: photograph parts at work or school – the app turns them into picture cards.')}</p>
+ <div class="row"><button class="btn pri big-btn" data-k2="bt-go" data-m="parts">▶ ${tx('Bauteil-Quiz starten', 'Start component quiz')}</button>${ph.length >= 2 ? `<button class="btn big-btn" data-k2="bt-go" data-m="own">📷 ${tx(`Meine Fotos (${ph.length})`, `My photos (${ph.length})`)}</button><button class="btn big-btn" data-k2="bt-go" data-m="mix">🔀 ${tx('Gemischt', 'Mixed')}</button>` : ''}</div>
+ <section class="card"><h2>📷 ${tx('Eigene Bauteil-Fotos', 'Own component photos')}</h2><p class="muted small">${tx('Foto aufnehmen oder auswählen, Namen eintragen, speichern. Fotos bleiben nur auf diesem Gerät (nicht in der Sicherungsdatei). Ab 2 Fotos kannst du sie abfragen.', 'Take or choose a photo, enter a name, save. Photos stay on this device only (not in the backup file). From 2 photos you can quiz yourself.')}</p>
+ <form id="phf" class="dform"><label>${tx('Name des Bauteils', 'Component name')}<input name="n" required maxlength="50" list="ptnames" placeholder="${tx('z. B. Schauglas', 'e.g. sight glass')}"></label><datalist id="ptnames">${KC.PARTPICS.map(p => `<option value="${esc(L(p.n))}">`).join('')}</datalist>
+ <label>${tx('Foto', 'Photo')}<input type="file" name="f" accept="image/*" capture="environment" required></label><button class="btn pri" type="submit">💾 ${tx('Foto speichern', 'Save photo')}</button><div id="phmsg" aria-live="polite"></div></form>
+ ${ph.length ? `<div class="phgrid">${ph.map(p => `<figure>${PHC[p.id] ? `<img src="${PHC[p.id]}" alt="${esc(p.name)}">` : '<div class="phload"></div>'}<figcaption>${esc(p.name)}</figcaption><button class="btn small ghost" data-k2="ph-del" data-id="${p.id}" aria-label="${tx('Foto löschen', 'Delete photo')}: ${esc(p.name)}">🗑</button></figure>`).join('')}</div>` : ''}</section>
+ <details class="card"><summary><h2>🔎 ${tx('Alle Bauteil-Bilder ansehen', 'View all component pictures')}</h2></summary><div class="btall">${KC.PARTPICS.map(p => `<figure>${p.svg}<figcaption><b>${esc(L(p.n))}</b><span class="small">${esc(L(p.h))}</span>${srcChips(p.src)}</figcaption></figure>`).join('')}</div></details>
+ <p class="note">${tx('Eigene, vereinfachte Zeichnungen – echte Bauteile sehen je nach Hersteller anders aus. Erklärungen mit Quelle.', 'Own simplified drawings – real parts vary by manufacturer. Explanations with sources.')}</p>`;
+ const B = BT;
+ if (B.i >= B.list.length) { const xp = B.score * 5; return `<div class="endcard pop"><span class="medal big" aria-hidden="true">${B.score >= 8 ? '🏆' : '📷'}</span><p class="big">${B.score} / ${B.list.length} ${tx('richtig', 'correct')}</p><p class="muted">+${xp} XP</p><div class="row"><button class="btn pri" data-k2="bt-go" data-m="${B.mode}">${tx('Nochmal', 'Again')}</button><button class="btn" data-k2="bt-menu">${tx('Übersicht', 'Overview')}</button></div></div>`; }
+ const x = B.list[B.i], done = B.pick !== null, part = x.k === 'p' ? P(x.id) : null;
+ return `<div class="rprog">${bar(B.i / B.list.length * 100)}<span class="muted small">${B.i + 1}/${B.list.length}</span></div><div class="qcard big-q slide-in"><p class="qq">${tx('Welches Bauteil ist das?', 'Which component is this?')}</p>${btImg(x)}
+ <div class="opts">${x.opts.map(o => `<button class="opt ${done && o === x.n ? 'ok' : ''} ${done && o === B.pick && o !== x.n ? 'no' : ''}" data-k2="bt-pick" data-o="${esc(o)}" ${done ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
+ ${done ? `<div class="fb">${part ? `<p>${esc(L(part.h))}</p>${srcChips(part.src)}` : `<p class="muted">${tx('Dein eigenes Foto.', 'Your own photo.')}</p>`}<button class="btn pri" data-k2="bt-next">${tx('Weiter', 'Next')} →</button></div>` : ''}</div>`;
+}
+async function savePhoto(form) {
+ const f = new FormData(form), file = f.get('f'), name = String(f.get('n') || '').trim().slice(0, 50), msg = $('#phmsg');
+ if (!file || !file.size || !name) return;
+ msg.innerHTML = `<p class="muted small">⏳ ${tx('Foto wird verkleinert …', 'Shrinking photo …')}</p>`;
+ try {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), sc = Math.min(1, 900 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL('image/jpeg', .72), id = uid();
+  await IDB.put('kv', { id, name, url }, 'ph:' + id); PHC[id] = url; PHOTOS().push({ id, name, date: today() }); save(); toast(`📷 ${tx('Foto gespeichert', 'Photo saved')}`, 'badge'); render(true);
+ } catch (e) { msg.innerHTML = `<p class="not">${tx('Das Foto konnte nicht gespeichert werden.', 'The photo could not be saved.')}</p>`; }
+}
+
+/* ---------- 4) Fallgeschichten ---------- */
+let FS = null;
+function vFall() {
+ if (!FS) return `<p class="lead">${tx('Ein Kunde ruft an. Du entscheidest Schritt für Schritt, was du prüfst. Falsche Wege kosten Punkte – und du erfährst, warum sie nicht weiterhelfen.', 'A customer calls. You decide step by step what to check. Wrong paths cost points – and you learn why they don’t help.')}</p>
+ <ol class="caselist">${KC.CASES.map((c, i) => { const b = (S.cases || {})[i]; return `<li><button class="btn caseb" data-k2="fs-go" data-i="${i}"><span aria-hidden="true">📞</span><span><b>${esc(L(c.t))}</b><small>${esc(L(c.call))}</small></span>${b !== undefined ? `<em>🏅 ${b}</em>` : ''}</button></li>`; }).join('')}</ol>
+ <p class="note">${tx('Eigene Übungsfälle. Die Fachaussagen in den Rückmeldungen stammen aus den angegebenen Quellen.', 'Own practice cases. Technical statements in the feedback come from the listed sources.')}</p>`;
+ const c = KC.CASES[FS.i];
+ if (FS.node === 'end') { const best = Math.max(FS.pts, (S.cases || {})[FS.i] || 0); return `<div class="dgcall"><span aria-hidden="true">📞</span><p>${esc(L(c.call))}</p></div><div class="endcard pop"><span class="medal big" aria-hidden="true">${FS.pts >= 80 ? '🏆' : FS.pts >= 50 ? '🥈' : '🔧'}</span><p class="big">${tx('Fall gelöst', 'Case solved')}: ${FS.pts} ${tx('Punkte', 'points')}</p><p class="muted">${tx('Bestwert', 'Best')}: ${best} · +${Math.round(FS.pts / 5)} XP</p>${srcChips(c.src)}<div class="row"><button class="btn pri" data-k2="fs-menu">${tx('Andere Fälle', 'Other cases')}</button><button class="btn" data-k2="fs-go" data-i="${FS.i}">${tx('Nochmal', 'Again')}</button></div></div>`; }
+ const n = c.nodes[FS.node];
+ return `<div class="dgcall slide-in"><span aria-hidden="true">📞</span><p>${esc(L(c.call))}</p></div>
+ ${FS.log.map(l => `<p class="fslog">✓ ${esc(l)}</p>`).join('')}
+ <div class="qcard slide-in"><div class="fspts">${tx('Punkte', 'Points')}: <b>${FS.pts}</b></div><p class="qq">${esc(L(n.txt))}</p>
+ <div class="opts">${n.ch.map((ch, j) => { const w = FS.wrong[j], o = FS.okj === j; return `<button class="opt ${w ? 'no' : ''} ${o ? 'ok' : ''}" data-k2="fs-pick" data-j="${j}" ${w || FS.okj !== null ? 'disabled' : ''}>${esc(L(ch.t))}</button>`; }).join('')}</div>
+ <div class="gmsg ${FS.okj !== null ? 'ok' : FS.last !== null ? 'no' : ''}" aria-live="polite">${FS.last !== null ? `<p>${esc(L(n.ch[FS.last].fb))}</p>` : ''}${FS.okj !== null ? `<button class="btn pri" data-k2="fs-next">${tx('Weiter', 'Next')} →</button>` : ''}</div></div>`;
+}
+
+/* ---------- 5) Duell per Link ---------- */
+let LD = null;
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dec = s => { try { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); } catch (e) { return null; } };
+const ldLink = o => `${location.origin}${location.pathname}#duell-${enc(o)}`;
+const ldQs = ids => ids.map(id => POOLID()[id]).filter(Boolean);
+function ldStart(qs, role, ch) { LD = { role, ch, list: qs, i: 0, pick: null, score: 0, a: [], opts: null }; }
+function vLD(p) {
+ const ch = p ? dec(p) : null;
+ if (p && (!ch || !Array.isArray(ch.q))) return `<p class="not">${tx('Dieser Duell-Link ist ungültig.', 'This duel link is invalid.')}</p>`;
+ if (ch && ch.r && (!LD || LD.ch !== p)) { /* Ergebnis-Link: beide Ergebnisse vergleichen */
+  const qs = ldQs(ch.q), w = ch.s === ch.r.s ? -1 : ch.s > ch.r.s ? 0 : 1;
+  return `<div class="duboard"><div class="dp p0 ${w === 0 ? 'on' : ''}"><b>${esc(ch.n)}</b><span>${ch.s}</span></div><div class="dvs">⚔️</div><div class="dp p1 ${w === 1 ? 'on' : ''}"><b>${esc(ch.r.n)}</b><span>${ch.r.s}</span></div></div>
+  <div class="endcard pop"><span class="medal big" aria-hidden="true">${w < 0 ? '🤝' : '🏆'}</span><p class="big">${w < 0 ? tx('Unentschieden!', 'Draw!') : `${esc(w === 0 ? ch.n : ch.r.n)} ${tx('gewinnt!', 'wins!')}`}</p></div>
+  <ol class="ldres">${qs.map((q, i) => `<li><span>${esc(L(q.q))}</span><b>${ch.a[i] ? '✅' : '❌'} ${ch.r.a[i] ? '✅' : '❌'}</b></li>`).join('')}</ol><a class="btn pri" href="#spiel-linkduell">${tx('Neues Duell starten', 'Start a new duel')}</a>`;
+ }
+ if (!LD || (ch && LD.ch !== p) || (!ch && LD.role === 'opp')) {
+  if (ch) return `<div class="dgcall pop"><span aria-hidden="true">⚔️</span><p><b>${esc(ch.n)}</b> ${tx(`fordert dich heraus: ${ch.s} von ${ch.q.length} richtig${ch.lf ? ` (LF ${ch.lf})` : ''}. Schaffst du mehr?`, `challenges you: ${ch.s} of ${ch.q.length} correct${ch.lf ? ` (LF ${ch.lf})` : ''}. Can you beat it?`)}</p></div>
+  <form id="ldf2" class="card dform" data-p="${esc(p)}"><label>${tx('Dein Name', 'Your name')}<input name="n" required maxlength="16" value="${esc(S.ldName || '')}"></label><button class="btn pri big-btn" type="submit">▶ ${tx('Herausforderung annehmen', 'Accept challenge')}</button></form>`;
+  return `<p class="lead">${tx('Spiel 7 Fragen und schick den Link an Mitschüler. Sie bekommen genau dieselben Fragen und schicken dir ihr Ergebnis zurück – ganz ohne Anmeldung.', 'Play 7 questions and send the link to classmates. They get exactly the same questions and send their result back – no sign-up.')}</p>
+  <form id="ldf" class="card dform"><label>${tx('Dein Name', 'Your name')}<input name="n" required maxlength="16" value="${esc(S.ldName || '')}"></label><label>${tx('Lernfeld', 'Learning field')}<select name="lf"><option value="0">${tx('Alle', 'All')}</option>${KC.FIELDS.map(f => `<option value="${f[0]}">LF ${f[0]}</option>`).join('')}</select></label><button class="btn pri big-btn" type="submit">⚔️ ${tx('Duell erstellen', 'Create duel')}</button></form>`;
+ }
+ const D = LD;
+ if (D.i >= D.list.length) {
+  if (D.role === 'me') { const link = ldLink({ v: 1, n: S.ldName, q: D.list.map(q => q.id), s: D.score, a: D.a, lf: D.lf || 0 }); return `<div class="endcard pop"><span class="medal big" aria-hidden="true">🔗</span><p class="big">${D.score} / ${D.list.length} ${tx('richtig', 'correct')}</p><p class="muted">${tx('Jetzt den Link an Mitschüler schicken:', 'Now send the link to classmates:')}</p><input class="ldlink" readonly value="${esc(link)}" aria-label="${tx('Duell-Link', 'Duel link')}"><div class="row"><button class="btn pri" data-k2="ld-share" data-l="${esc(link)}">📤 ${tx('Link teilen', 'Share link')}</button><button class="btn" data-k2="ld-new">${tx('Neues Duell', 'New duel')}</button></div></div>`; }
+  const c = dec(D.ch), link = ldLink({ ...c, r: { n: S.ldName, s: D.score, a: D.a } }), w = c.s === D.score ? -1 : c.s > D.score ? 0 : 1;
+  return `<div class="duboard"><div class="dp p0 ${w === 0 ? 'on' : ''}"><b>${esc(c.n)}</b><span>${c.s}</span></div><div class="dvs">⚔️</div><div class="dp p1 ${w === 1 ? 'on' : ''}"><b>${esc(S.ldName)}</b><span>${D.score}</span></div></div>
+  <div class="endcard pop"><span class="medal big" aria-hidden="true">${w < 0 ? '🤝' : w === 1 ? '🏆' : '💪'}</span><p class="big">${w < 0 ? tx('Unentschieden!', 'Draw!') : w === 1 ? tx('Du gewinnst!', 'You win!') : `${esc(c.n)} ${tx('gewinnt', 'wins')}`}</p><p class="muted">${tx('Schick dein Ergebnis zurück:', 'Send your result back:')}</p><input class="ldlink" readonly value="${esc(link)}"><div class="row"><button class="btn pri" data-k2="ld-share" data-l="${esc(link)}">📤 ${tx('Ergebnis senden', 'Send result')}</button><a class="btn" href="#spiel-linkduell">${tx('Selbst ein Duell starten', 'Start your own duel')}</a></div></div>`;
+ }
+ const q = D.list[D.i]; if (!D.opts) D.opts = shuffle(q.opts.map((o, j) => ({ o, j }))); const done = D.pick !== null;
+ return `<div class="rprog">${bar(D.i / D.list.length * 100)}<span class="muted small">${D.i + 1}/${D.list.length}</span></div>${D.role === 'opp' ? `<p class="muted small">⚔️ ${tx('gegen', 'vs')} ${esc(dec(D.ch).n)}</p>` : ''}
+ <div class="qcard big-q slide-in"><span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p><div class="opts">${D.opts.map(x => `<button class="opt ${done && x.o.ok ? 'ok' : ''} ${done && D.pick === x.j && !x.o.ok ? 'no' : ''}" data-k2="ld-pick" data-j="${x.j}" ${done ? 'disabled' : ''}>${esc(L(x.o.t))}</button>`).join('')}</div>
+ ${done ? `<div class="fb"><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}<button class="btn pri" data-k2="ld-next">${D.i + 1 >= D.list.length ? tx('Ergebnis', 'Result') : tx('Weiter', 'Next')} →</button></div>` : ''}</div>`;
+}
+
+/* ---------- 7) Klassen-Modus ---------- */
+function report() {
+ const rows = KC.FIELDS.map(f => { const qs = byLf(f[0]), ok = qs.filter(q => S.q[q.id]).length, bad = qs.filter(q => S.wrong[q.id]).length; return { n: f[0], t: fieldTitle(f[0]), all: qs.length, ok, bad, p: qs.length ? Math.round(ok / qs.length * 100) : 0 }; });
+ const H = S.hist || {}, d14 = Array.from({ length: 14 }, (_, i) => dPlus(today(), i - 13)).reduce((a, d) => a + (H[d] || 0), 0);
+ return { app: 'kaeltecoach-bericht', v: 1, date: today(), name: S.rpName || '', klasse: S.rpKl || '', xp: S.xp, answers: S.ans || 0, correct: S.ok || 0, acc: S.ans ? Math.round(S.ok / S.ans * 100) : 0, streak: S.day.streak, last14: d14, exam: (S.exam && S.exam.date) || '', mock: (S.gpRes || []).slice(0, 5), fields: rows };
+}
+function printReport() {
+ const R = report(); let p = $('#printarea'); if (!p) { p = document.createElement('div'); p.id = 'printarea'; document.body.appendChild(p); }
+ p.innerHTML = `<h1>KälteCoach – ${tx('Lernstand-Bericht', 'Progress report')}</h1><p>${esc(R.name)}${R.klasse ? ` · ${esc(R.klasse)}` : ''} · ${fmtDate(R.date)}</p>
+ <p>${tx('Antworten', 'Answers')}: ${R.answers} · ${tx('richtig', 'correct')}: ${R.acc} % · ${tx('letzte 14 Tage', 'last 14 days')}: ${R.last14} · ${tx('Tage in Folge', 'day streak')}: ${R.streak}${R.exam ? ` · ${tx('Prüfung', 'Exam')}: ${fmtDate(R.exam)}` : ''}</p>
+ ${R.mock.length ? `<p>${tx('Probeprüfungen (Punkte)', 'Mock exams (points)')}: ${R.mock.map(m => `${m.pts} (${fmtDate(m.d)})`).join(', ')}</p>` : ''}
+ <table><thead><tr><th>${tx('Lernfeld', 'Field')}</th><th>${tx('sicher gelöst', 'mastered')}</th></tr></thead><tbody>${R.fields.map(f => `<tr><td>LF ${f.n}: ${esc(f.t)}</td><td>${f.ok} / ${f.all} (${f.p} %)${f.bad ? ` · ${f.bad} ${tx('falsch', 'wrong')}` : ''}</td></tr>`).join('')}</tbody></table>
+ <p style="font-size:9pt">${tx('Automatisch erstellt von der Lern-App KälteCoach. Zeigt nur den Übungsstand in der App, keine Prüfungsleistung.', 'Generated by the KälteCoach app. Shows practice progress in the app only, not exam performance.')}</p>`;
+ document.body.classList.add('printing'); toast(tx('Im Druckdialog „Als PDF sichern“ wählen.', 'Choose “Save as PDF” in the print dialog.'));
+ setTimeout(() => { try { window.print(); } catch (e) { } }, 300);
+ const off = () => { document.body.classList.remove('printing'); removeEventListener('afterprint', off); }; addEventListener('afterprint', off);
+}
+function makePack(matIds, title) {
+ const O = OWN(), mats = O.mats.filter(m => matIds.includes(m.id)).map(m => ({ title: m.title, lf: m.lf || 0, cards: O.cards.filter(c => c.mat === m.id).map(c => ({ type: c.type, q: c.q, a: c.a, opts: c.opts || [], from: c.from || '' })) }));
+ return { app: 'kaeltecoach-paket', v: 1, title: title || (mats[0] && mats[0].title) || 'Paket', by: S.rpName || '', date: today(), mats };
+}
+function textPack(title, lf, txt) {
+ const cards = txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(x => x.length >= 2 && x[0] && x[1]).slice(0, 200).map(([q, a, ...w]) => w.filter(Boolean).length ? { type: 'mc', q, a, opts: w.filter(Boolean).slice(0, 3) } : { type: 'self', q, a });
+ return { app: 'kaeltecoach-paket', v: 1, title, by: S.rpName || '', date: today(), mats: [{ title, lf: +lf || 0, cards }] };
+}
+function importPack(o) {
+ if (!o || o.app !== 'kaeltecoach-paket' || !Array.isArray(o.mats)) throw new Error('fmt');
+ const O = OWN(); let n = 0;
+ o.mats.slice(0, 30).forEach(m => {
+  const id = uid(), cards = (m.cards || []).slice(0, 300).filter(c => c && c.q && c.a).map(c => ({ id: uid(), mat: id, ok: 0, bad: 0, type: c.type === 'mc' && Array.isArray(c.opts) && c.opts.length ? 'mc' : c.type === 'mc' ? 'self' : (c.type || 'self'), q: String(c.q).slice(0, 300), a: String(c.a).slice(0, 200), opts: (c.opts || []).map(x => String(x).slice(0, 200)).slice(0, 3), from: String(c.from || '').slice(0, 300) }));
+  if (!cards.length) return;
+  O.mats.unshift({ id, title: String(m.title || o.title || 'Paket').slice(0, 60), lf: +m.lf || 0, date: today(), text: '', pack: { t: String(o.title || '').slice(0, 60), by: String(o.by || '').slice(0, 40) } }); O.cards.push(...cards); n += cards.length;
+ });
+ if (!n) throw new Error('empty');
+ save(); return n;
+}
+function vKlasse() {
+ const O = OWN(), R = report();
+ return `<p class="lead">${tx('Für Unterricht und Lerngruppe: Schick deinem Lehrer deinen Lernstand, teil eigene Fragen mit der Klasse oder lade Fragen-Pakete, die andere erstellt haben.', 'For class and study group: send your progress to your teacher, share your own questions with the class or load packs others made.')}</p>
+ <section class="card"><h2>📊 ${tx('Lernstand-Bericht', 'Progress report')}</h2><form id="rpf" class="dform"><label>${tx('Name', 'Name')}<input name="n" maxlength="40" value="${esc(S.rpName || '')}"></label><label>${tx('Klasse', 'Class')}<input name="k" maxlength="20" value="${esc(S.rpKl || '')}" placeholder="${tx('z. B. MKK 2a', 'e.g. MKK 2a')}"></label></form>
+ <p class="muted small">${R.answers} ${tx('Antworten', 'answers')} · ${R.acc} % ${tx('richtig', 'correct')} · ${R.fields.filter(f => f.ok).length} ${tx('Lernfelder begonnen', 'fields started')}</p>
+ <div class="row"><button class="btn pri" data-k2="rp-print">🖨️ ${tx('Als PDF (drucken)', 'As PDF (print)')}</button><button class="btn" data-k2="rp-file">📤 ${tx('Als Datei senden', 'Send as file')}</button></div>
+ <p class="note">${tx('Der Bericht enthält nur Übungszahlen aus der App – keine Fragen, keine Fotos, keine eigenen Texte.', 'The report contains only practice numbers – no questions, photos or own texts.')}</p></section>
+ <section class="card"><h2>📦 ${tx('Fragen-Paket teilen', 'Share a question pack')}</h2>
+ ${O.mats.length ? `<form id="pkf" class="dform"><fieldset class="full pkmats"><legend>${tx('Welche eigenen Materialien?', 'Which own materials?')}</legend>${O.mats.map(m => `<label class="chk"><input type="checkbox" name="m" value="${m.id}"> ${esc(m.title)} <small class="muted">(${O.cards.filter(c => c.mat === m.id).length} ${tx('Karten', 'cards')})</small></label>`).join('')}</fieldset><label>${tx('Titel des Pakets', 'Pack title')}<input name="t" maxlength="60"></label><button class="btn pri" type="submit">📤 ${tx('Paket erstellen und senden', 'Create and send pack')}</button></form>` : `<p class="muted">${tx('Du hast noch keine eigenen Materialien.', 'You have no own materials yet.')} <a href="#eigene">${tx('Jetzt anlegen', 'Create now')} →</a></p>`}</section>
+ <section class="card"><h2>📥 ${tx('Fragen-Paket laden', 'Load a question pack')}</h2><p class="muted small">${tx('Datei „kaeltecoach-paket-….json“ vom Lehrer oder aus der Klassengruppe auswählen. Die Fragen landen unter „Eigene Materialien“.', 'Choose a “kaeltecoach-paket-….json” file from your teacher or class group. Questions go to “Own materials”.')}</p><input type="file" id="pkfile" accept=".json,application/json"><div id="pkmsg" aria-live="polite"></div></section>
+ <details class="card"><summary><h2>✏️ ${tx('Für Lehrkräfte: Paket schnell schreiben', 'For teachers: write a pack quickly')}</h2></summary><p class="muted small">${tx('Eine Frage pro Zeile: Frage | richtige Antwort | falsch | falsch | falsch. Ohne falsche Antworten wird es eine Karteikarte.', 'One question per line: question | right answer | wrong | wrong | wrong. Without wrong answers it becomes a flashcard.')}</p>
+ <form id="tpf" class="dform"><label>${tx('Titel', 'Title')}<input name="t" required maxlength="60"></label><label>${tx('Lernfeld', 'Field')}<select name="lf"><option value="">–</option>${KC.FIELDS.map(f => `<option value="${f[0]}">LF ${f[0]}</option>`).join('')}</select></label>
+ <label class="full">${tx('Fragen', 'Questions')}<textarea name="x" rows="7" required placeholder="${tx('Wo sitzt das Schauglas? | In der Flüssigkeitsleitung | In der Saugleitung | Am Verdichter', 'Where is the sight glass? | In the liquid line | In the suction line | At the compressor')}"></textarea></label><button class="btn pri" type="submit">📤 ${tx('Paket erstellen und senden', 'Create and send pack')}</button><div id="tpmsg" aria-live="polite"></div></form></details>`;
+}
+
+/* ---------- Ereignisse ---------- */
+view.addEventListener('click', e => {
+ const b = e.target.closest('[data-k2]'); if (!b) return;
+ const k = b.dataset.k2;
+ if (k === 'bt-go') { newBT(b.dataset.m); loadPhotos().then(() => render(true)); render(true); }
+ else if (k === 'bt-menu') { BT = null; render(true); }
+ else if (k === 'bt-pick') { const x = BT.list[BT.i]; if (BT.pick !== null) return; BT.pick = b.dataset.o; const ok = BT.pick === x.n; if (ok) { BT.score++; addXP(5, b); } fx(ok, b); render(true); }
+ else if (k === 'bt-next') { BT.i++; BT.pick = null; if (BT.i >= BT.list.length) { qinc && qinc('game'); } render(true); }
+ else if (k === 'ph-del') { const id = b.dataset.id; S.photos = PHOTOS().filter(p => p.id !== id); delete PHC[id]; IDB.del('kv', 'ph:' + id).catch(() => { }); save(); render(true); }
+ else if (k === 'fs-go') { FS = { i: +b.dataset.i, node: 'a', wrong: {}, okj: null, last: null, pts: 100, log: [] }; render(); }
+ else if (k === 'fs-menu') { FS = null; render(); }
+ else if (k === 'fs-pick') { const n = KC.CASES[FS.i].nodes[FS.node], j = +b.dataset.j, ch = n.ch[j]; FS.last = j; if (ch.ok) { FS.okj = j; fx(true, b); } else { FS.wrong[j] = true; FS.pts = Math.max(0, FS.pts - 20); fx(false, b); } render(true); }
+ else if (k === 'fs-next') { const n = KC.CASES[FS.i].nodes[FS.node], ch = n.ch[FS.okj]; FS.log.push(L(ch.t)); FS.node = ch.to; FS.wrong = {}; FS.okj = null; FS.last = null; if (FS.node === 'end') { S.cases = S.cases || {}; S.cases[FS.i] = Math.max(FS.pts, S.cases[FS.i] || 0); addXP(Math.round(FS.pts / 5), b); if (FS.pts >= 60) confetti(); save(); } render(true); }
+ else if (k === 'ld-pick') { const D = LD; if (D.pick !== null) return; D.pick = +b.dataset.j; const ok = D.list[D.i].opts[D.pick].ok; D.a.push(ok ? 1 : 0); if (ok) { D.score++; addXP(5, b); } fx(ok, b); render(true); }
+ else if (k === 'ld-next') { LD.i++; LD.pick = null; LD.opts = null; render(true); }
+ else if (k === 'ld-new') { LD = null; render(); }
+ else if (k === 'ld-share') { const url = b.dataset.l, text = tx('KälteCoach-Duell: Schaffst du mehr als ich?', 'KälteCoach duel: can you beat me?'); if (navigator.share) navigator.share({ title: 'KälteCoach', text, url }).catch(() => { }); else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast(tx('Link kopiert', 'Link copied'))); }
+ else if (k === 'rp-print') printReport();
+ else if (k === 'rp-file') { const R = report(); shareFile(`kaeltecoach-bericht-${slug(R.name)}-${R.date}.json`, JSON.stringify(R, null, 1)); }
+});
+view.addEventListener('submit', e => {
+ const id = e.target.id;
+ if (id === 'phf') savePhoto(e.target);
+ else if (id === 'ldf') { const f = new FormData(e.target), n = +f.get('lf') || 0; S.ldName = String(f.get('n')).trim().slice(0, 16); save(); const qs = shuffle((n ? byLf(n) : POOL).filter(q => !q.gen && q.type !== 'multi' && /^b\d+$/.test(q.id))).slice(0, 7); ldStart(qs, 'me', null); LD.lf = n; render(true); }
+ else if (id === 'ldf2') { const f = new FormData(e.target), p = e.target.dataset.p, c = dec(p); S.ldName = String(f.get('n')).trim().slice(0, 16); save(); const qs = ldQs(c.q); if (!qs.length) { toast(tx('Die Fragen dieses Duells gibt es in deiner App-Version nicht.', 'This duel’s questions are not in your app version.')); return; } ldStart(qs, 'opp', p); render(true); }
+ else if (id === 'pkf') { const f = new FormData(e.target), ids = f.getAll('m'); if (!ids.length) { toast(tx('Bitte mindestens ein Material wählen.', 'Please pick at least one material.')); return; } const pk = makePack(ids, String(f.get('t') || '').trim()); shareFile(`kaeltecoach-paket-${slug(pk.title)}.json`, JSON.stringify(pk)); }
+ else if (id === 'tpf') { const f = new FormData(e.target), pk = textPack(String(f.get('t')).trim(), f.get('lf'), String(f.get('x') || '')); const n = pk.mats[0].cards.length; if (!n) { $('#tpmsg').innerHTML = `<p class="not">${tx('Keine gültige Zeile gefunden. Format: Frage | Antwort | falsch | …', 'No valid line. Format: question | answer | wrong | …')}</p>`; return; } $('#tpmsg').innerHTML = `<p class="muted small">${n} ${tx('Fragen im Paket', 'questions in pack')}</p>`; shareFile(`kaeltecoach-paket-${slug(pk.title)}.json`, JSON.stringify(pk)); }
+});
+view.addEventListener('input', e => { if (e.target.closest('#rpf')) { const f = new FormData($('#rpf')); S.rpName = String(f.get('n') || '').slice(0, 40); S.rpKl = String(f.get('k') || '').slice(0, 20); save(); } });
+view.addEventListener('change', e => {
+ if (e.target.id === 'pkfile' && e.target.files[0]) { const fl = e.target.files[0], msg = $('#pkmsg'); if (fl.size > 2e6) { msg.innerHTML = `<p class="not">${tx('Datei zu groß.', 'File too large.')}</p>`; return; }
+  fl.text().then(t => { const n = importPack(JSON.parse(t)); toast(`📥 ${n} ${tx('Fragen geladen', 'questions loaded')}`, 'badge'); confetti(); msg.innerHTML = `<p class="okt">✓ ${n} ${tx('Fragen geladen – zu finden unter', 'questions loaded – find them under')} <a href="#eigene">${tx('Eigene Materialien', 'Own materials')}</a>.</p>`; }).catch(() => { msg.innerHTML = `<p class="not">${tx('Das ist kein gültiges KälteCoach-Fragen-Paket.', 'This is not a valid KälteCoach question pack.')}</p>`; }); }
+});
+/* beim Betreten der Bauteil-Seite Fotos laden */
+window.addEventListener('hashchange', () => { if (/^#spiel-bauteil/.test(location.hash) && PHOTOS().length) loadPhotos().then(() => render(true)); if (/^#duell-/.test(location.hash)) LD = null; });
+if (/^#spiel-bauteil/.test(location.hash) && PHOTOS().length) loadPhotos().then(() => render(true));
+render(true);
+})();
+
 }
