@@ -1867,11 +1867,14 @@ function makeCards(text, matId) {
  const cards = [], seen = new Set(), add = c => { const k = c.q + '|' + c.a; if (!seen.has(k) && cards.length < 80) { seen.add(k); cards.push(Object.assign({ id: uid(), mat: matId, ok: 0, bad: 0 }, c)); } };
  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
  const defs = [], sents = [];
+ const quiz = [];
  lines.forEach(l => {
+  if (/^\?\s*\S/.test(l) && l.includes('|')) { const [main, why] = l.replace(/^\?\s*/, '').split(/\s+#\s+/); const p = main.split('|').map(x => x.trim()).filter(Boolean); if (p.length >= 3) { quiz.push({ type: 'mc', q: p[0], a: p[1], opts: p.slice(2, 5), from: (why || '').trim(), why: !!why }); return; } }
   const m = l.match(/^[-•*\d.)\s]*([^:=–—]{2,60}?)\s*(?::|=|–|—|\s-\s)\s*(.{3,})$/);
   if (m && m[1].trim().split(/\s+/).length <= 6 && !/^\d/.test(m[1].trim())) defs.push([m[1].trim(), m[2].trim()]);
   else l.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9])/).forEach(s => { const w = s.split(/\s+/).length; if (w >= 5 && w <= 45) sents.push(s.trim()); });
  });
+ quiz.forEach(add);
  defs.forEach(([k, v]) => { add({ type: 'self', q: tx(`Was bedeutet „${k}“?`, `What does “${k}” mean?`), a: v, from: `${k}: ${v}` }); if (v.length <= 90) add({ type: 'self', q: v, a: k, rev: 1, from: `${k}: ${v}` }); });
  const termPool = defs.map(d => d[0]);
  const cand = sents.map(s => {
@@ -1908,7 +1911,7 @@ function vOwnRun() {
  const R = OWNRUN; if (!R || !R.list.length) return `<div class="endcard"><p class="big">${tx('Noch keine Karten.', 'No cards yet.')}</p><a class="btn pri" href="#eigene">${tx('Material hinzufügen', 'Add material')}</a></div>`;
  if (R.i >= R.list.length) return `<div class="endcard pop"><span class="medal big" aria-hidden="true">${R.score >= R.list.length * .8 ? '🏆' : '💪'}</span><p class="big">${R.score} / ${R.list.length} ${tx('gewusst', 'known')}</p><div class="row center"><button class="btn pri" data-act="own-again">${tx('Nochmal', 'Again')}</button><a class="btn" href="#eigene">${tx('Zurück', 'Back')}</a></div></div>`;
  const c = R.list[R.i], mat = OWN().mats.find(m => m.id === c.mat);
- const reveal = R.open ? `<div class="mka unfold" style="padding:0"><p class="mkans">✓ ${esc(c.a)}</p>${c.from ? `<p class="muted small">${tx('Aus deinem Material', 'From your material')}${mat ? ` „${esc(mat.title)}“` : ''}: ${esc(c.from)}</p>` : ''}</div>` : '';
+ const reveal = R.open ? `<div class="mka unfold" style="padding:0"><p class="mkans">✓ ${esc(c.a)}</p>${c.from ? `<p class="muted small">${c.why ? '💡 ' : `${tx('Aus deinem Material', 'From your material')}${mat ? ` „${esc(mat.title)}“` : ''}: `}${esc(c.from)}</p>` : ''}</div>` : '';
  let body;
  if (c.type === 'mc') body = `<div class="opts">${c.opts2.map(o => `<button class="opt ${R.open ? (o === c.a ? 'ok' : o === R.picked ? 'no' : '') : ''}" data-ownopt="${esc(o)}" ${R.open ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>${reveal}${R.open ? `<button class="btn pri" data-act="own-next">${tx('Weiter', 'Next')} →</button>` : ''}`;
  else body = R.open ? `${reveal}<div class="tfbtns"><button class="btn tfno" data-act="own-no">✗ ${tx('Nicht gewusst', 'Didn’t know')}</button><button class="btn tfyes" data-act="own-ok">✓ ${tx('Gewusst', 'Knew it')}</button></div>` : `<button class="btn pri big-btn" data-act="own-show">${tx('Antwort aufdecken', 'Reveal answer')}</button>`;
@@ -1922,7 +1925,7 @@ function ownRate(ok, el) {
 function vEigene() {
  const O = OWN(), used = (() => { try { return (localStorage.getItem(KEY) || '').length; } catch (e) { return 0; } })();
  return `<h1>${tx('Eigene Materialien', 'Own materials')}</h1><p class="lead">${tx('Füg deine Mitschriften oder Arbeitsblätter als Text ein – die App macht Lernkarten daraus.', 'Paste your notes or worksheets as text – the app turns them into flashcards.')}</p>
- <p class="note box">${tx('So funktioniert’s (ohne KI): Zeilen wie „Begriff: Erklärung“ werden zu Karteikarten. Aus normalen Sätzen entstehen Lückentexte – die App blendet eine Zahl mit Einheit oder ein langes Fachwort aus und baut daraus Auswahlfragen. Prüf die Karten und lösch unpassende. Alles bleibt auf diesem Gerät.', 'How it works (no AI): lines like “term: explanation” become flashcards. Normal sentences become fill-in-the-blank cards – the app hides a number with unit or a long technical word and builds choice questions. Check the cards and delete unsuitable ones. Everything stays on this device.')}</p>
+ <p class="note box">${tx('So funktioniert’s (ohne KI): Quizfragen schreibst du so: „? Frage | richtige Antwort | falsch | falsch # Erklärung“ (2–3 falsche Antworten, Erklärung optional). Zeilen wie „Begriff: Erklärung“ werden zu Karteikarten. Aus normalen Sätzen entstehen Lückentexte – die App blendet eine Zahl mit Einheit oder ein langes Fachwort aus und baut daraus Auswahlfragen. Prüf die Karten und lösch unpassende. Alles bleibt auf diesem Gerät.', 'How it works (no AI): write quiz questions as “? question | right answer | wrong | wrong # explanation” (2–3 wrong answers, explanation optional). Lines like “term: explanation” become flashcards. Normal sentences become fill-in-the-blank cards – the app hides a number with unit or a long technical word and builds choice questions. Check the cards and delete unsuitable ones. Everything stays on this device.')}</p>
  ${O.cards.length ? `<button class="btn" data-act="own-pdf">🖨️ ${tx('Alle Karten als PDF (für Goodnotes)', 'All cards as PDF (for Goodnotes)')}</button>` : ''}
  ${O.cards.length ? `<a class="gpcta own" href="#eigene-ueben"><span class="mixi" aria-hidden="true">🗂️</span><span><b>${tx('Alle eigenen Karten üben', 'Practise all own cards')}</b><span>${O.cards.length} ${tx('Karten aus', 'cards from')} ${O.mats.length} ${tx('Materialien', 'materials')}</span></span><span class="arrow" aria-hidden="true">→</span></a>` : ''}
  <details class="card addmat" ${O.mats.length ? '' : 'open'}><summary><h2>+ ${tx('Neues Material', 'New material')}</h2></summary><form id="matf" class="dform">
