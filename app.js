@@ -898,7 +898,7 @@ function vRun() {
  if (!R.opts) R.opts = shuffle(q.opts.map((o, j) => ({ o, j })));
  const total = R.mode === 'blitz' ? '' : `${R.i + 1}/${R.list.length}`;
  return `<div class="runbar">${R.mode === 'blitz' ? `<div class="timer"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="tbg"/><circle cx="22" cy="22" r="19" class="tfg" id="tfg" pathLength="100"/></svg><span id="tsec">60</span></div>` : `<div class="rprog">${bar((R.i) / R.list.length * 100)}<span class="muted small">${total}${isGP(R.mode) ? ` · ⏱ <b id="gpt">${mmss(R.end - Date.now())}</b>` : ''}</span></div>`}<div class="score" ${isGP(R.mode) ? 'hidden' : ''}><span>${tx('Punkte', 'Score')} <b id="sc">${R.score}</b></span><span class="combo ${R.combo >= 3 ? 'hot' : ''}" id="cb">${R.combo >= 2 ? `🔥 ×${R.combo}` : ''}</span></div></div>
- <div class="qcard big-q slide-in" data-run="1">${q.ctx ? `<div class="case">${q.ctx}</div>` : ''}<span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p>${q.type === 'multi' ? multiBody(q, R) : q.type === 'open' ? openBody(q) : `<div class="opts">${R.opts.map(x => `<button class="opt" data-run-j="${x.j}">${esc(L(x.o.t))}</button>`).join('')}</div>`}<div class="fb" aria-live="polite"></div></div>`;
+ <div class="qcard big-q slide-in" data-run="1">${q.ctx ? `<div class="case">${q.ctx}</div>` : ''}<span class="lfbadge">${qTag(q)}</span><p class="qq">${esc(L(q.q))}</p>${q.type === 'multi' ? multiBody(q, R) : q.type === 'open' ? openBody(q) : `<div class="opts">${R.opts.map(x => `<button class="opt" data-run-j="${x.j}">${esc(L(x.o.t))}</button>`).join('')}</div>`}<div class="fb" aria-live="polite"></div></div>`;
 }
 function answerRun(btn) {
  const R = RUN; if (R.answered || R.over) return;
@@ -935,7 +935,7 @@ function runEnd() {
  const R = RUN, tot = R.mode === 'blitz' ? R.i + (R.answered ? 1 : 0) : R.list.length;
  return `<div class="endcard pop"><span class="medal big" aria-hidden="true">${R.score >= tot * .8 ? '🏆' : R.score >= tot * .5 ? '⭐' : '💪'}</span><p class="big">${R.score} / ${tot} ${tx('richtig', 'correct')}</p><p>+${R.xp} XP · ${tx('beste Combo', 'best combo')} ${R.maxCombo}${R.mode === 'blitz' ? ` · ${tx('Bestwert', 'Best')} ${S.best.blitz}` : ''}</p>
  <div class="row center"><button class="btn pri" data-act="run-again">${tx('Nochmal', 'Again')}</button><a class="btn" href="${R.n ? `#lf-${R.n}` : '#spiele'}">${tx('Zurück', 'Back')}</a></div></div>
- ${R.wrong.length ? `<h2 class="sec">${tx('Das solltest du wiederholen', 'Review these')}</h2>${R.wrong.map(q => `<div class="qcard"><span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p><p class="okt"><b>${esc(L(q.opts.find(o => o.ok).t))}</b></p><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}</div>`).join('')}` : ''}`;
+ ${R.wrong.length ? `<h2 class="sec">${tx('Das solltest du wiederholen', 'Review these')}</h2>${R.wrong.map(q => `<div class="qcard"><span class="lfbadge">${qTag(q)}</span><p class="qq">${esc(L(q.q))}</p><p class="okt"><b>${esc(L(q.opts.find(o => o.ok).t))}</b></p><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}</div>`).join('')}` : ''}`;
 }
 function startTimer() {
  const id = setInterval(() => { const R = RUN; if (!R || R.mode !== 'blitz' || R.over) { clearInterval(id); return; } const left = Math.max(0, R.end - Date.now()); const s = $('#tsec'), f = $('#tfg'); if (s) s.textContent = Math.ceil(left / 1000); if (f) f.style.strokeDashoffset = 100 - left / 600; if (left <= 0) { clearInterval(id); finishRun(); } }, 200);
@@ -950,7 +950,7 @@ function vTF() {
  if (TF.over) return `<div class="endcard pop"><span class="medal big" aria-hidden="true">👍</span><p class="big">${TF.score} ${tx('richtig', 'correct')}</p><p>${tx('Bestwert', 'Best')}: ${S.best.tf || 0}</p><div class="row center"><button class="btn pri" data-act="tf-again">${tx('Nochmal', 'Again')}</button><a class="btn" href="#spiele">${tx('Zurück', 'Back')}</a></div></div>`;
  const c = TF.card;
  return `<div class="tfbar"><span>${'❤️'.repeat(TF.lives)}${'🤍'.repeat(3 - TF.lives)}</span><span>${tx('Punkte', 'Score')} <b>${TF.score}</b></span></div>
- <div class="tfstage"><div class="tfcard" id="tfcard" tabindex="0"><span class="lfbadge">${lfLab(c.q.lf)}</span><p class="qq">${esc(L(c.q.q))}</p><p class="tfans">→ ${esc(L(c.opt.t))}</p><p class="muted small">${tx('Stimmt diese Antwort?', 'Is this answer right?')}</p></div></div>
+ <div class="tfstage"><div class="tfcard" id="tfcard" tabindex="0"><span class="lfbadge">${qTag(c.q)}</span><p class="qq">${esc(L(c.q.q))}</p><p class="tfans">→ ${esc(L(c.opt.t))}</p><p class="muted small">${tx('Stimmt diese Antwort?', 'Is this answer right?')}</p></div></div>
  <div class="tfbtns"><button class="btn tfno" data-tf="0">✗ ${tx('Falsch', 'False')}</button><button class="btn tfyes" data-tf="1">✓ ${tx('Wahr', 'True')}</button></div><div class="fb" id="tffb" aria-live="polite"></div>
  <p class="muted small center">${tx('Tipp: Karte nach rechts (wahr) oder links (falsch) wischen, oder Pfeiltasten.', 'Tip: swipe right (true) or left (false), or use arrow keys.')}</p>`;
 }
@@ -1510,7 +1510,7 @@ function vDuel() {
  if (D.phase === 'end') { const w = D.sc[0] === D.sc[1] ? -1 : D.sc[0] > D.sc[1] ? 0 : 1; return board + `<div class="endcard pop"><span class="medal big" aria-hidden="true">${w < 0 ? '🤝' : '🏆'}</span><p class="big">${w < 0 ? tx('Unentschieden!', 'Draw!') : `${esc(D.names[w])} ${tx('gewinnt!', 'wins!')}`}</p><p>${D.sc[0]} : ${D.sc[1]}</p><div class="row center"><button class="btn pri" data-act="du-again">${tx('Revanche', 'Rematch')}</button><button class="btn" data-act="du-new">${tx('Neue Spieler', 'New players')}</button></div></div>`; }
  if (D.phase === 'pass') return board + `<div class="dupass pop p${p}"><p class="muted">${tx('Frage', 'Question')} ${D.i + 1} / ${D.list.length}</p><p class="big">📱 ${tx('Handy an', 'Hand the phone to')} <b>${nm}</b></p><button class="btn pri big-btn" data-act="du-go">${tx('Ich bin', 'I am')} ${nm} – ${tx('los!', 'go!')}</button></div>`;
  const q = D.list[D.i]; if (!D.opts) D.opts = shuffle(q.opts.map((o, j) => ({ o, j }))); const done = D.pick !== null;
- return board + `<div class="qcard big-q slide-in duq p${p}"><span class="lfbadge">${lfLab(q.lf)}</span> <b>${nm}</b><p class="qq">${esc(L(q.q))}</p><div class="opts">${D.opts.map(x => `<button class="sopt ${done && x.o.ok ? 'ok' : ''} ${done && D.pick === x.j && !x.o.ok ? 'no' : ''}" data-du="${x.j}" ${done ? 'disabled' : ''}>${esc(L(x.o.t))}</button>`).join('')}</div>
+ return board + `<div class="qcard big-q slide-in duq p${p}"><span class="lfbadge">${qTag(q)}</span> <b>${nm}</b><p class="qq">${esc(L(q.q))}</p><div class="opts">${D.opts.map(x => `<button class="sopt ${done && x.o.ok ? 'ok' : ''} ${done && D.pick === x.j && !x.o.ok ? 'no' : ''}" data-du="${x.j}" ${done ? 'disabled' : ''}>${esc(L(x.o.t))}</button>`).join('')}</div>
  ${done ? `<div class="fb"><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}<button class="btn pri" data-act="du-next">${D.i + 1 >= D.list.length ? tx('Ergebnis', 'Result') : tx('Weiter', 'Next')} →</button></div>` : ''}</div>`;
 }
 function duPick(j, el) { const D = DU; if (D.pick !== null) return; D.pick = j; const ok = D.list[D.i].opts[j].ok; if (ok) D.sc[D.i % 2]++; fx(ok, el); render(true); }
@@ -1574,7 +1574,7 @@ function gpEnd() {
  <p>${R.score} ${tx('von', 'of')} ${R.list.length} ${tx('richtig', 'correct')} · ${tx('Zeit', 'time')} ${mmss(R.used)} · +${R.xp} XP</p>
  <p class="note">${tx('Umrechnung nach dem 100-Punkte-Schlüssel der Kammern; ab 50 Punkten ausreichend. Eigene Übung aus App-Fragen – keine offizielle Prüfung.', 'Converted with the chambers’ 100-point key; 50 points or more is a pass. Own practice from app questions – not an official exam.')}</p>${srcChips(['nsk', 'nsi'])}
  <div class="row center"><button class="btn pri" data-act="run-again">${tx('Neue Probeprüfung', 'New mock exam')}</button><a class="btn" href="#gp1">${tx('Zurück', 'Back')}</a>${R.wrong.length ? `<a class="btn" href="#spiel-fehler">${tx('Fehlerkiste üben', 'Practise mistakes')}</a>` : ''}</div></div>
- ${R.wrong.length ? `<h2 class="sec">${tx('Das solltest du wiederholen', 'Review these')}</h2>${R.wrong.map(q => `<div class="qcard"><span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p><p class="okt"><b>${esc(L(q.opts.find(o => o.ok).t))}</b></p><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}</div>`).join('')}` : ''}`;
+ ${R.wrong.length ? `<h2 class="sec">${tx('Das solltest du wiederholen', 'Review these')}</h2>${R.wrong.map(q => `<div class="qcard"><span class="lfbadge">${qTag(q)}</span><p class="qq">${esc(L(q.q))}</p><p class="okt"><b>${esc(L(q.opts.find(o => o.ok).t))}</b></p><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}</div>`).join('')}` : ''}`;
 }
 /* Fachgespräch-Training: offen beantworten, aufdecken, selbst einschätzen */
 let FACH = null;
@@ -1585,7 +1585,7 @@ function vFach() {
  const q = F.list[F.i];
  return `<p class="note box">${tx('Im echten Fachgespräch (höchstens 15 Minuten) fragt dich der Prüfungsausschuss zu deiner Arbeitsaufgabe. Übe hier, Antworten laut und in ganzen Sätzen zu erklären – erst sprechen, dann aufdecken.', 'In the real technical discussion (max. 15 minutes) the examiners ask about your work task. Practise explaining answers out loud in full sentences – speak first, then reveal.')}</p>${srcChips(['vo'])}
  <div class="rprog">${bar(F.i / F.list.length * 100)}<span class="muted small">${F.i + 1}/${F.list.length}</span></div>
- <div class="qcard big-q slide-in"><span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">🗣️ ${esc(L(q.q))}</p>
+ <div class="qcard big-q slide-in"><span class="lfbadge">${qTag(q)}</span><p class="qq">🗣️ ${esc(L(q.q))}</p>
  ${F.open ? `<div class="mka unfold" style="padding:0"><p class="mkans">✓ ${esc(L(q.opts.find(o => o.ok).t))}</p><p>${esc(L(q.why))}</p>${srcChips(q.src)}</div><p class="muted">${tx('Wie gut konntest du es erklären?', 'How well could you explain it?')}</p><div class="tfbtns"><button class="btn tfno" data-act="fach-no">✗ ${tx('Noch unsicher', 'Not sure yet')}</button><button class="btn tfyes" data-act="fach-ok">✓ ${tx('Konnte ich', 'Got it')}</button></div>` : `<button class="btn pri big-btn" data-act="fach-show">${tx('Antwort aufdecken', 'Reveal answer')}</button>`}</div>`;
 }
 function fachRate(ok) {
@@ -1668,6 +1668,7 @@ const LFI = ['', '❄️', '🔥', '⚡', '🔌', '🔧', '📐', '🚰', '🧲'
 
 /* ---------- WiSo (Prüfung Teil 2) ---------- */
 const lfLab = n => typeof n === 'number' ? `LF ${n}` : n;
+const qTag = q => { if (!q) return ''; const th = q.g && KC.WISO_GROUPS && KC.WISO_GROUPS[q.g] ? tx(KC.WISO_GROUPS[q.g][0], KC.WISO_GROUPS[q.g][1]) : KC.themeOf ? KC.themeOf(q) : ''; return `${lfLab(q.lf)}${th && q.lf != null ? ' · ' : ''}${esc(th || '')}`; };
 const WPOOL = KC.WISO.map((q, i) => ({ id: `w${i}`, lf: 'WiSo', g: q.g, q: q.q, opts: q.o.map((o, j) => ({ t: o, ok: j === q.a })), why: q.why, src: q.src }));
 function vWiso() {
  const done = WPOOL.filter(q => S.q[q.id]).length;
@@ -1868,21 +1869,23 @@ function makeCards(text, matId) {
  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
  const defs = [], sents = [];
  const quiz = [];
+ let sec = '';
  lines.forEach(l => {
-  if (/^\?\s*\S/.test(l) && l.includes('|')) { const [main, why] = l.replace(/^\?\s*/, '').split(/\s+#\s+/); const p = main.split('|').map(x => x.trim()).filter(Boolean); if (p.length >= 3) { quiz.push({ type: 'mc', q: p[0], a: p[1], opts: p.slice(2, 5), from: (why || '').trim(), why: !!why }); return; } }
+  const hm = l.match(/^#{1,3}\s+([^|]{2,80})$/); if (hm) { sec = hm[1].trim(); return; }
+  if (/^\?\s*\S/.test(l) && l.includes('|')) { const [main, why] = l.replace(/^\?\s*/, '').split(/\s+#\s+/); const p = main.split('|').map(x => x.trim()).filter(Boolean); if (p.length >= 3) { quiz.push({ type: 'mc', q: p[0], a: p[1], opts: p.slice(2, 5), from: (why || '').trim(), why: !!why, th: sec }); return; } }
   const m = l.match(/^[-•*\d.)\s]*([^:=–—]{2,60}?)\s*(?::|=|–|—|\s-\s)\s*(.{3,})$/);
-  if (m && m[1].trim().split(/\s+/).length <= 6 && !/^\d/.test(m[1].trim())) defs.push([m[1].trim(), m[2].trim()]);
-  else l.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9])/).forEach(s => { const w = s.split(/\s+/).length; if (w >= 5 && w <= 45) sents.push(s.trim()); });
+  if (m && m[1].trim().split(/\s+/).length <= 6 && !/^\d/.test(m[1].trim())) defs.push([m[1].trim(), m[2].trim(), sec]);
+  else l.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9])/).forEach(s => { const w = s.split(/\s+/).length; if (w >= 5 && w <= 45) sents.push({ s: s.trim(), th: sec }); });
  });
  quiz.forEach(add);
- defs.forEach(([k, v]) => { add({ type: 'self', q: tx(`Was bedeutet „${k}“?`, `What does “${k}” mean?`), a: v, from: `${k}: ${v}` }); if (v.length <= 90) add({ type: 'self', q: v, a: k, rev: 1, from: `${k}: ${v}` }); });
+ defs.forEach(([k, v, th]) => { add({ type: 'self', q: tx(`Was bedeutet „${k}“?`, `What does “${k}” mean?`), a: v, from: `${k}: ${v}`, th }); if (v.length <= 90) add({ type: 'self', q: v, a: k, rev: 1, from: `${k}: ${v}`, th }); });
  const termPool = defs.map(d => d[0]);
- const cand = sents.map(s => {
+ const cand = sents.map(({ s, th }) => {
   const n = s.match(NUMRE);
-  if (n) return { s, kind: 'num', ans: n[0], num: parseFloat(n[1].replace(',', '.')), unit: n[2], dec: (n[1].split(/[.,]/)[1] || '').length, sep: n[1].includes(',') ? ',' : '.' };
+  if (n) return { s, th, kind: 'num', ans: n[0], num: parseFloat(n[1].replace(',', '.')), unit: n[2], dec: (n[1].split(/[.,]/)[1] || '').length, sep: n[1].includes(',') ? ',' : '.' };
   const words = s.split(/\s+/).slice(1).map(w => w.replace(/^[„"(]+|[)",.;:!?“”]+$/g, '')).filter(w => /^[A-ZÄÖÜ][a-zäöüß\-]{5,}$/.test(w) && !STOP.has(w));
   if (!words.length) return null;
-  const w = words.sort((a, b) => b.length - a.length)[0]; return { s, kind: 'word', ans: w };
+  const w = words.sort((a, b) => b.length - a.length)[0]; return { s, th, kind: 'word', ans: w };
  }).filter(Boolean);
  const words = [...new Set(cand.filter(c => c.kind === 'word').map(c => c.ans).concat(termPool.filter(t => !/\s/.test(t))))];
  cand.forEach(c => {
@@ -1892,10 +1895,10 @@ function makeCards(text, matId) {
    const f = v => { const t = v.toFixed(c.dec); return (c.sep === ',' ? t.replace('.', ',') : t) + (c.unit ? ' ' + c.unit : ''); };
    const alt = [c.num * 2, c.num / 2, c.num * 10, c.num + (c.num >= 10 ? 10 : 1), Math.max(0, c.num - (c.num >= 10 ? 10 : 1))].filter(v => v > 0 && Math.abs(v - c.num) > 1e-9).map(f);
    const right = f(c.num); opts = [...new Set(alt)].filter(o => o !== right).slice(0, 2);
-   if (opts.length === 2) add({ type: 'mc', q: cloze, a: right, opts, from: c.s });
+   if (opts.length === 2) add({ type: 'mc', q: cloze, a: right, opts, from: c.s, th: c.th });
   } else {
    opts = shuffle(words.filter(w => w !== c.ans && w.toLowerCase() !== c.ans.toLowerCase())).slice(0, 2);
-   add(opts.length === 2 ? { type: 'mc', q: cloze, a: c.ans, opts, from: c.s } : { type: 'self', q: cloze, a: c.ans, from: c.s });
+   add(opts.length === 2 ? { type: 'mc', q: cloze, a: c.ans, opts, from: c.s, th: c.th } : { type: 'self', q: cloze, a: c.ans, from: c.s, th: c.th });
   }
  });
  return cards;
@@ -1915,7 +1918,7 @@ function vOwnRun() {
  let body;
  if (c.type === 'mc') body = `<div class="opts">${c.opts2.map(o => `<button class="opt ${R.open ? (o === c.a ? 'ok' : o === R.picked ? 'no' : '') : ''}" data-ownopt="${esc(o)}" ${R.open ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>${reveal}${R.open ? `<button class="btn pri" data-act="own-next">${tx('Weiter', 'Next')} →</button>` : ''}`;
  else body = R.open ? `${reveal}<div class="tfbtns"><button class="btn tfno" data-act="own-no">✗ ${tx('Nicht gewusst', 'Didn’t know')}</button><button class="btn tfyes" data-act="own-ok">✓ ${tx('Gewusst', 'Knew it')}</button></div>` : `<button class="btn pri big-btn" data-act="own-show">${tx('Antwort aufdecken', 'Reveal answer')}</button>`;
- return `<div class="rprog">${bar(R.i / R.list.length * 100)}<span class="muted small">${R.i + 1}/${R.list.length}</span></div><div class="qcard big-q slide-in"><span class="lfbadge">${tx('Eigene Karte', 'Own card')}${mat && mat.lf ? ` · LF ${mat.lf}` : ''}</span><p class="qq">${esc(c.q)}</p>${body}</div>`;
+ return `<div class="rprog">${bar(R.i / R.list.length * 100)}<span class="muted small">${R.i + 1}/${R.list.length}</span></div><div class="qcard big-q slide-in"><span class="lfbadge">${mat && mat.lf ? `LF ${mat.lf} · ` : ''}${mat ? esc(mat.title) : tx('Eigene Karte', 'Own card')}${c.th ? ` › ${esc(c.th)}` : ''}</span><p class="qq">${esc(c.q)}</p>${body}</div>`;
 }
 function ownRate(ok, el) {
  const R = OWNRUN, c = R.list[R.i], real = OWN().cards.find(x => x.id === c.id);
@@ -2634,7 +2637,7 @@ function vLD(p) {
  }
  const q = D.list[D.i]; if (!D.opts) D.opts = shuffle(q.opts.map((o, j) => ({ o, j }))); const done = D.pick !== null;
  return `<div class="rprog">${bar(D.i / D.list.length * 100)}<span class="muted small">${D.i + 1}/${D.list.length}</span></div>${D.role === 'opp' ? `<p class="muted small">⚔️ ${tx('gegen', 'vs')} ${esc(dec(D.ch).n)}</p>` : ''}
- <div class="qcard big-q slide-in"><span class="lfbadge">${lfLab(q.lf)}</span><p class="qq">${esc(L(q.q))}</p><div class="opts">${D.opts.map(x => `<button class="opt ${done && x.o.ok ? 'ok' : ''} ${done && D.pick === x.j && !x.o.ok ? 'no' : ''}" data-k2="ld-pick" data-j="${x.j}" ${done ? 'disabled' : ''}>${esc(L(x.o.t))}</button>`).join('')}</div>
+ <div class="qcard big-q slide-in"><span class="lfbadge">${qTag(q)}</span><p class="qq">${esc(L(q.q))}</p><div class="opts">${D.opts.map(x => `<button class="opt ${done && x.o.ok ? 'ok' : ''} ${done && D.pick === x.j && !x.o.ok ? 'no' : ''}" data-k2="ld-pick" data-j="${x.j}" ${done ? 'disabled' : ''}>${esc(L(x.o.t))}</button>`).join('')}</div>
  ${done ? `<div class="fb"><p class="muted">${esc(L(q.why))}</p>${srcChips(q.src)}<button class="btn pri" data-k2="ld-next">${D.i + 1 >= D.list.length ? tx('Ergebnis', 'Result') : tx('Weiter', 'Next')} →</button></div>` : ''}</div>`;
 }
 
