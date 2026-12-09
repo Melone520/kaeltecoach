@@ -1,0 +1,211 @@
+/* KälteCoach – Prüfungstraining (Klassenarbeiten): Bildfragen, Erklären mit Sprechen, Rechnen.
+   Daten in content5.js (KC.PT). Bilder sind eigene schematische SVG-Zeichnungen. */
+(() => {
+ const A = () => window.KCAPP, tx = (a, b) => A().tx(a, b), esc = s => A().esc(s), shuffle = a => A().shuffle(a), bar = p => A().bar(p), save = () => A().save(), render = k => A().render(k), today = () => A().today();
+ const RED = '#e0453a', BLU = '#2f7de1', GRN = '#2e9d62', ORG = '#e08a1e', VIO = '#8e4fc4';
+ /* ---------- Bilder ---------- */
+ const svg = (w, h, inner, label) => `<svg class="ptimg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label || 'Schematische Darstellung'}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" fill="none" stroke="currentColor">${inner}</svg>`;
+ const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}" ${o.b ? 'font-weight="700"' : ''} fill="${o.c || 'currentColor'}" stroke="none" text-anchor="${o.a || 'start'}">${s}</text>`;
+ const PX = (x, y) => [30 + x * 290, 200 - y * 180];
+ const L1 = t => [0.16 + 0.30 * t ** 1.9, 0.04 + 0.84 * t], R1 = t => [0.46 + 0.22 * t ** 0.55, 0.88 - 0.84 * t];
+ const xl = y => L1((y - 0.04) / 0.84)[0], xr = y => R1((0.88 - y) / 0.84)[0];
+ const pl = (pts, st) => `<polyline points="${pts.map(p => PX(...p).map(v => v.toFixed(1)).join(',')).join(' ')}" ${st}/>`;
+ const curve = (f, st) => pl(Array.from({ length: 41 }, (_, i) => f(i / 40)), st);
+ const pc = 0.62, p0 = 0.30, X3 = () => xl(pc) - 0.045, X1 = () => xr(p0) + 0.035, X2 = () => X1() + 0.11;
+ function lph(o = {}) {
+  const hl = `stroke="${RED}" stroke-width="4"`;
+  let s = `<line x1="30" y1="200" x2="330" y2="200" stroke-width="1.5"/><line x1="30" y1="200" x2="30" y2="12" stroke-width="1.5"/>` + T(326, 214, 'h', { a: 'end', b: 1 }) + T(34, 14, 'log p', { b: 1 });
+  if (o.x) for (const f of [0.25, 0.5, 0.75]) s += pl(Array.from({ length: 31 }, (_, i) => { const y = 0.04 + 0.8 * i / 30; return [xl(y) + (xr(y) - xl(y)) * f, y]; }), `stroke-dasharray="3 3" stroke-width="1" opacity=".55"`);
+  s += curve(L1, o.hl === 'siede' ? hl : 'stroke-width="2.2"') + curve(R1, o.hl === 'tau' ? hl : 'stroke-width="2.2"');
+  const [kx, ky] = PX(0.46, 0.88); s += `<circle cx="${kx}" cy="${ky}" r="4" fill="${o.mark === 'K' ? RED : 'Canvas'}" stroke-width="1.5"/>`;
+  if (o.hl === 'isobar') s += pl([[0.03, 0.5], [0.97, 0.5]], hl);
+  if (o.hl === 'isenth') s += pl([[0.34, 0.02], [0.34, 0.96]], hl);
+  if (o.hl === 'isotherm') { const y = 0.42; s += pl([[xl(y) - 0.02, 0.03], [xl(y), y], [xr(y), y], [xr(y) + 0.08, y - 0.12], [xr(y) + 0.16, y - 0.3]], hl); }
+  if (o.hl === 'isentrop') s += pl([[0.74, 0.08], [0.83, 0.5], [0.88, 0.8]], hl);
+  if (o.hl === 'isochor') s += pl([[0.70, 0.66], [0.84, 0.70], [0.98, 0.72]], hl);
+  if (o.hl === 'xlin') s += pl(Array.from({ length: 31 }, (_, i) => { const y = 0.04 + 0.8 * i / 30; return [xl(y) + (xr(y) - xl(y)) * 0.4, y]; }), hl);
+  if (o.cycle) {
+   const P = { 1: [X1(), p0], 2: [X2(), pc], 3: [X3(), pc], 4: [X3(), p0] };
+   s += pl([P[1], P[2], P[3], P[4], P[1]], `stroke="${BLU}" stroke-width="2.4"`);
+   if (o.step) { const [a, b] = o.step.split(''); s += pl([P[a], P[b]], hl); const [ax, ay] = PX(...P[a]), [bx, by] = PX(...P[b]); s += `<circle cx="${(ax + bx) / 2}" cy="${(ay + by) / 2}" r="5" fill="${RED}" stroke="none"/>`; }
+   for (const k of [1, 2, 3, 4]) { const [x, y] = PX(...P[k]); const on = o.pt == k; s += `<circle cx="${x}" cy="${y}" r="${on ? 7 : 4}" fill="${on ? RED : BLU}" stroke="none"/>` + (o.nums !== false ? T(x + (k <= 2 ? 7 : -16), y + (k === 2 || k === 3 ? -6 : 16), k, { b: 1, c: on ? RED : BLU }) : ''); }
+  }
+  if (o.mark && o.mark !== 'K') { const M = { A: [0.05, 0.5], B: [0.31, 0.42], C: [0.84, 0.48], D: [0.40, 0.96] }[o.mark]; const [x, y] = PX(...M); s += `<circle cx="${x}" cy="${y}" r="11" fill="${RED}" stroke="none"/>` + T(x, y + 4.5, '?', { a: 'middle', b: 1, c: '#fff', fs: 14 }); }
+  if (o.labels) s += T(...PX(0.02, 0.6), 'unterkühlt', { fs: 10, c: BLU }) + T(...PX(0.27, 0.5), 'Nassdampf', { fs: 10, c: BLU }) + T(...PX(0.76, 0.62), 'überhitzt', { fs: 10, c: BLU });
+  return svg(340, 220, s, 'log p-h-Diagramm (schematisch)');
+ }
+ function schema(ring) {
+  const P = (x, y) => [30 + x * 290, 200 - y * 180];
+  const yt = 0.12, xa = 0.10, xb = 0.16;
+  const l2 = t => [xb + (0.53 - xb) * t ** 1.9, yt + (0.88 - yt) * t], r2 = t => [0.53 + 0.25 * t ** 0.55, 0.88 - 0.86 * t];
+  const poly = f => `<polyline points="${Array.from({ length: 41 }, (_, i) => P(...f(i / 40)).join(',')).join(' ')}" stroke-width="2.2"/>`;
+  let s = `<line x1="30" y1="200" x2="330" y2="200" stroke-width="1.5"/><line x1="30" y1="200" x2="30" y2="12" stroke-width="1.5"/>` + T(34, 14, 'lg p', { b: 1 }) + T(326, 214, 'h', { a: 'end', b: 1 });
+  s += `<line x1="${P(xa, yt)[0]}" y1="${P(xa, yt)[1]}" x2="${P(xa, 0.98)[0]}" y2="${P(xa, 0.98)[1]}" stroke-width="1.8"/><line x1="${P(xb, yt)[0]}" y1="${P(xb, yt)[1]}" x2="${P(xb, 0.98)[0]}" y2="${P(xb, 0.98)[1]}" stroke-width="1.8"/>`;
+  s += poly(l2) + poly(r2);
+  const xe = r2((0.88 - yt) / 0.86)[0];
+  s += `<line x1="${P(0.04, yt)[0]}" y1="${P(0.04, yt)[1]}" x2="${P(xe, yt)[0]}" y2="${P(xe, yt)[1]}" stroke-width="1.8"/><line x1="${P(0.04, yt)[0]}" y1="${P(0.04, yt)[1]}" x2="${P(0.04, 0.02)[0]}" y2="${P(0.04, 0.02)[1]}" stroke-width="1.8"/>`;
+  const [kx, ky] = P(0.53, 0.88); s += `<circle cx="${kx}" cy="${ky}" r="4" fill="Canvas" stroke-width="1.5"/>`;
+  const yr = 0.36, xa2 = l2((yr - yt) / (0.88 - yt))[0], xb2 = r2((0.88 - yr) / 0.86)[0];
+  s += `<line x1="${P(xa, 0.33)[0]}" y1="${P(xa, 0.33)[1]}" x2="${P(xb, 0.33)[0]}" y2="${P(xb, 0.33)[1]}" stroke="${BLU}"/><line x1="${P(xa2, yr)[0]}" y1="${P(xa2, yr)[1]}" x2="${P(xb2, yr)[0]}" y2="${P(xb2, yr)[1]}" stroke="${BLU}"/>`;
+  const lab = { 1: [0.03, 0.6], 2: [0.115, 0.6], 3: [0.28, 0.75], 4: [0.48, 0.55], 5: [0.86, 0.72], a: [0.065, 0.42], b: [0.17, 0.42], c: [0.27, 0.40], d: [0.80, 0.45], e: [0.42, 0.135], f: [0.74, 0.04], g: [0.005, 0.06], K: [0.53, 0.92], L: [0.36, 0.05], q: [0.11, 0.27], r: [0.45, 0.38] };
+  for (const [k, [x, y]] of Object.entries(lab)) { const [X, Y] = P(x, y); if (k === ring) s += `<circle cx="${X + 4}" cy="${Y - 4}" r="11" stroke="${RED}" stroke-width="3"/>`; s += T(X, Y, k, { b: 1, fs: 12, c: 'qr'.includes(k) ? BLU : undefined }); }
+  return svg(340, 220, s, 'Schematisches log p-h-Diagramm mit Festkörpergebieten');
+ }
+ function tri(x, y, d, fill) { const s = 8; const p = { r: [x, y, x - s * 1.6, y + s, x - s * 1.6, y - s], l: [x, y, x + s * 1.6, y + s, x + s * 1.6, y - s], d: [x, y, x - s, y + s * 1.6, x + s, y + s * 1.6] }[d]; return `<polygon points="${p.join(',')}" fill="${fill ? 'currentColor' : 'Canvas'}" stroke-width="1.6"/>`; }
+ function valve(k) {
+  const x = 60, y = 46; let s = '';
+  if (['2w', 'hand', 'motor', 'mag', 'kappe'].includes(k)) {
+   s += tri(x, y, 'r') + tri(x, y, 'l');
+   if (k === 'hand') s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 18}" stroke-width="1.6"/><line x1="${x - 8}" y1="${y - 18}" x2="${x + 8}" y2="${y - 18}" stroke-width="1.6"/>`;
+   if (k === 'motor') s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 13}" stroke-width="1.6"/><circle cx="${x}" cy="${y - 20}" r="7" fill="Canvas" stroke-width="1.6"/>` + T(x, y - 16.5, 'M', { a: 'middle', b: 1, fs: 9 });
+   if (k === 'mag') s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 12}" stroke-width="1.6"/><rect x="${x - 7}" y="${y - 25}" width="14" height="13" fill="Canvas" stroke-width="1.6"/><line x1="${x - 7}" y1="${y - 12}" x2="${x + 7}" y2="${y - 25}" stroke-width="1.6"/>`;
+   if (k === 'kappe') s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 13}" stroke-width="1.6"/><polygon points="${x - 8},${y - 13} ${x + 8},${y - 13} ${x + 5},${y - 21} ${x - 5},${y - 21}" fill="Canvas" stroke-width="1.6"/>`;
+  }
+  if (k === 'eck') s += tri(x, y, 'r') + tri(x, y, 'd');
+  if (k === '3w') s += tri(x, y, 'r') + tri(x, y, 'l') + tri(x, y, 'd');
+  if (k === '3wz') s += tri(x, y, 'r') + tri(x, y, 'l') + tri(x, y, 'd', 1);
+  s += `<line x1="10" y1="${y}" x2="${x - 13}" y2="${y}" stroke-width="1.6"/>` + (k === 'eck' ? `<line x1="${x}" y1="${y + 13}" x2="${x}" y2="82" stroke-width="1.6"/>` : `<line x1="${x + 13}" y1="${y}" x2="110" y2="${y}" stroke-width="1.6"/>`) + (k.startsWith('3w') ? `<line x1="${x}" y1="${y + 13}" x2="${x}" y2="82" stroke-width="1.6"/>` : '');
+  return svg(120, 90, s, 'Ventilsymbol');
+ }
+ function flasche() {
+  let s = `<rect x="60" y="40" width="80" height="150" rx="22" stroke-width="2"/><rect x="88" y="22" width="24" height="18" stroke-width="2"/><line x1="78" y1="22" x2="122" y2="22" stroke-width="3"/>`;
+  s += `<path d="M62 100 Q100 94 138 100 L138 168 Q138 188 118 188 L82 188 Q62 188 62 168 Z" fill="${BLU}" fill-opacity=".35" stroke="none"/>`;
+  for (let i = 0; i < 4; i++) s += `<path d="M70 ${112 + i * 18} q10 -5 20 0 t20 0 t20 0 t20 0" stroke="${BLU}" stroke-width="1.2"/>`;
+  for (let i = 0; i < 7; i++) s += `<circle cx="${74 + (i * 37) % 56}" cy="${58 + (i * 13) % 34}" r="2.2" fill="${RED}" stroke="none"/>`;
+  s += `<rect x="64" y="122" width="34" height="26" fill="Canvas" stroke-width="1.2"/><line x1="68" y1="130" x2="94" y2="130" stroke-width="1"/><line x1="68" y1="137" x2="90" y2="137" stroke-width="1"/>`;
+  s += `<line x1="140" y1="70" x2="170" y2="70" stroke="${RED}"/>` + T(174, 74, 'A', { b: 1, c: RED, fs: 15 }) + `<line x1="140" y1="160" x2="170" y2="160" stroke="${BLU}"/>` + T(174, 164, 'B', { b: 1, c: BLU, fs: 15 }) + `<line x1="64" y1="135" x2="34" y2="135"/>` + T(20, 139, 'C', { b: 1, fs: 15 });
+  return svg(200, 200, s, 'Kältemittelflasche mit Beschriftungen A, B, C');
+ }
+ function magnet(ask) {
+  let s = `<rect x="110" y="80" width="60" height="36" fill="${RED}" fill-opacity=".8" stroke="none"/><rect x="170" y="80" width="60" height="36" fill="${GRN}" fill-opacity=".8" stroke="none"/>`;
+  s += T(140, 104, ask === 'pole' ? '?' : 'N', { a: 'middle', b: 1, c: '#fff', fs: 18 }) + T(200, 104, ask === 'pole' ? '?' : 'S', { a: 'middle', b: 1, c: '#fff', fs: 18 });
+  for (const k of [1, 2, 3]) { const h = 30 * k; s += `<path d="M110 98 C ${80 - h / 3} ${98 - h} ${260 + h / 3} ${98 - h} 230 98" stroke-width="1.3"/><path d="M110 98 C ${80 - h / 3} ${98 + h} ${260 + h / 3} ${98 + h} 230 98" stroke-width="1.3"/>`; }
+  if (ask !== 'dir') { const ar = (x, y, r) => `<polygon points="0,-5 9,0 0,5" transform="translate(${x},${y}) rotate(${r})" fill="currentColor" stroke="none"/>`; s += ar(170, 68 - 0, 0) + ar(170, 38, 0) + ar(170, 128, 0) + ar(170, 158, 0); }
+  return svg(340, 200, s, 'Stabmagnet mit Feldlinien');
+ }
+ function coil() {
+  let s = `<line x1="40" y1="100" x2="300" y2="100" stroke-dasharray="4 4" opacity=".5"/>`;
+  for (let i = 0; i < 6; i++) { const x = 100 + i * 28; s += `<ellipse cx="${x}" cy="100" rx="10" ry="40" stroke-width="2"/><polygon points="${x + 10},92 ${x + 4},104 ${x + 16},104" fill="${RED}" stroke="none"/>`; }
+  s += T(60, 106, '?', { b: 1, fs: 20, a: 'middle' }) + T(280, 106, '?', { b: 1, fs: 20, a: 'middle' }) + T(170, 175, 'Strom auf der Vorderseite der Windungen: nach oben ↑', { a: 'middle', fs: 11, c: RED });
+  return svg(340, 190, s, 'Spule mit Stromrichtung');
+ }
+ function trafo(n1, n2, u1, u2) {
+  let s = `<rect x="90" y="40" width="160" height="120" stroke-width="10" opacity=".55"/>`;
+  for (let i = 0; i < 6; i++) s += `<line x1="78" y1="${58 + i * 16}" x2="102" y2="${66 + i * 16}" stroke="${BLU}" stroke-width="2.5"/>`;
+  for (let i = 0; i < 3; i++) s += `<line x1="238" y1="${78 + i * 16}" x2="262" y2="${86 + i * 16}" stroke="${RED}" stroke-width="2.5"/>`;
+  const lb = (k, v, d) => k + (v === '' ? '' : ' = ' + (v ?? d)); s += T(60, 100, lb('N1', n1), { a: 'end', b: 1, c: BLU }) + T(60, 118, lb('U1', u1), { a: 'end', c: BLU }) + T(280, 100, lb('N2', n2), { b: 1, c: RED }) + T(280, 118, lb('U2', u2, '?'), { c: RED });
+  return svg(340, 200, s, 'Transformator');
+ }
+ function zange() {
+  let s = `<line x1="20" y1="90" x2="320" y2="90" stroke-width="14" stroke-linecap="round" opacity=".35"/><line x1="20" y1="84" x2="320" y2="84" stroke="${ORG}" stroke-width="3"/><line x1="20" y1="96" x2="320" y2="96" stroke="${BLU}" stroke-width="3"/>`;
+  s += `<polygon points="150,84 162,80 162,88" fill="${ORG}" stroke="none"/><polygon points="190,96 178,92 178,100" fill="${BLU}" stroke="none"/>`;
+  s += `<ellipse cx="170" cy="90" rx="26" ry="34" stroke-width="7"/><rect x="155" y="124" width="30" height="60" rx="6" stroke-width="2"/><rect x="160" y="132" width="20" height="12" stroke-width="1.4"/>` + T(170, 142, '?', { a: 'middle', fs: 10, b: 1 });
+  s += T(30, 76, 'L (hin)', { c: ORG, fs: 11 }) + T(30, 116, 'N (zurück)', { c: BLU, fs: 11 });
+  return svg(340, 190, s, 'Stromzange um ein ganzes Kabel');
+ }
+ function schuetz() {
+  let s = `<rect x="60" y="70" width="40" height="60" stroke-width="2"/><line x1="60" y1="130" x2="100" y2="70" stroke-width="1.4"/><line x1="80" y1="30" x2="80" y2="70"/><line x1="80" y1="130" x2="80" y2="170"/>` + T(88, 45, 'A1', { b: 1 }) + T(88, 165, 'A2', { b: 1 });
+  s += `<line x1="100" y1="100" x2="190" y2="100" stroke-dasharray="5 4"/><line x1="210" y1="30" x2="210" y2="80"/><line x1="210" y1="80" x2="196" y2="118" stroke-width="2"/><line x1="210" y1="120" x2="210" y2="170"/>` + T(218, 45, '13', { b: 1 }) + T(218, 165, '14', { b: 1 });
+  return svg(300, 190, s, 'Schaltzeichen Schütz mit Spule und Kontakt');
+ }
+ function scene(e, cap) { return `<div class="ptscene"><span class="ptemo" aria-hidden="true">${e}</span><span>${cap}</span></div>`; }
+ function slip(rows, title) { return `<table class="ptslip"><caption>${title || 'Gehaltsabrechnung'}</caption>${rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>`; }
+ KC.PTIMG = { lph, schema, valve, flasche, magnet, coil, trafo, zange, schuetz, scene, slip };
+ const img = q => { if (!q.img) return ''; const [f, ...a] = q.img; return `<div class="ptfig">${KC.PTIMG[f](...a)}</div>`; };
+
+ /* ---------- Logik ---------- */
+ const nrm = s => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9,.%]+/g, ' ');
+ const DECKS = () => KC.PT.decks, ITEMS = () => KC.PT.items;
+ const st = () => { const S = A().S; return (S.pt = S.pt || { d: {}, wrong: {} }); };
+ let PR = null;
+ function startPT(deck, mode) {
+  const all = ITEMS().filter(q => q.d === deck);
+  let list = mode === 'bild' ? all.filter(q => q.img) : mode === 'erkl' ? all.filter(q => q.type === 'explain') : mode === 'rech' ? all.filter(q => q.type === 'num') : mode === 'fehler' ? all.filter(q => st().wrong[q.id]) : all;
+  list = shuffle(list);
+  if (mode === 'mix') { const ex = list.filter(q => q.type === 'explain').slice(0, 3), nu = list.filter(q => q.type === 'num').slice(0, 4), im = list.filter(q => q.img && q.type === 'mc').slice(0, 6), mc = list.filter(q => q.type === 'mc' && !q.img).slice(0, 7); list = shuffle([...ex, ...nu, ...im, ...mc]); }
+  else list = list.slice(0, mode === 'alle' ? 999 : 15);
+  PR = { deck, mode, list, i: 0, open: false, pts: 0, ans: '', res: null, picked: null, opts: null };
+ }
+ function sayPT(t) { if (!('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ' ').replace(/·/g, ' mal ').replace(/÷/g, ' geteilt durch ').replace(/=/g, ' gleich ').replace(/→/g, ', dann ')); u.lang = 'de-DE'; u.rate = 1; const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('de')); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
+ let rec = null;
+ function listen(btn) {
+  const SRc = window.SpeechRecognition || window.webkitSpeechRecognition; const ta = document.getElementById('ptans');
+  if (!SRc) { alert(tx('Spracheingabe wird von diesem Browser nicht unterstützt. Tipp: Nutze das Mikrofon auf deiner Handytastatur im Textfeld.', 'Speech input is not supported in this browser. Tip: use the microphone on your phone keyboard.')); ta && ta.focus(); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SRc(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true; const base = ta.value ? ta.value + ' ' : '';
+  rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; ta.value = base + t; PR.ans = ta.value; };
+  rec.onend = () => { rec = null; btn.classList.remove('listening'); btn.textContent = '🎤 ' + tx('Antwort sprechen', 'Speak answer'); };
+  rec.onerror = () => { };
+  btn.classList.add('listening'); btn.textContent = '⏹ ' + tx('Fertig gesprochen', 'Stop'); try { rec.start(); } catch (e) { rec = null; }
+ }
+ function check() {
+  const q = PR.list[PR.i];
+  if (q.type === 'explain') { const t = nrm(PR.ans); const hits = q.pts.map(([lab, kws]) => kws.some(k => t.includes(nrm(k).trim()))); const r = hits.filter(Boolean).length / hits.length; PR.res = { hits, ok: r >= 0.6, r }; }
+  if (q.type === 'num') { const v = parseFloat(String(PR.ans).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); const ok = isFinite(v) && Math.abs(v - q.ans) <= Math.max(Math.abs(q.ans) * (q.tol ?? 0.01), 0.011); PR.res = { ok, v }; }
+  done(PR.res.ok);
+ }
+ function done(ok) {
+  const q = PR.list[PR.i], D = st(); PR.open = true;
+  if (ok) { PR.pts++; delete D.wrong[q.id]; A().S.ok = (A().S.ok || 0) + 1; A().addXP(q.type === 'mc' ? 3 : 6, document.querySelector('.ptnext')); }
+  else D.wrong[q.id] = 1;
+  save(); render(true);
+ }
+ function next() {
+  PR.i++; PR.open = false; PR.ans = ''; PR.res = null; PR.picked = null; PR.opts = null; if (rec) rec.stop();
+  if (PR.i >= PR.list.length) { const D = st(); const g = (D.d[PR.deck] = D.d[PR.deck] || { runs: 0, best: 0 }); g.runs++; const pc = Math.round(PR.pts / PR.list.length * 100); g.best = Math.max(g.best, pc); save(); if (pc >= 80) A().confetti(); }
+  render(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+ }
+ /* ---------- Ansichten ---------- */
+ const daysTo = d => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+ function vList() {
+  const D = st();
+  return `<h1>🎯 ${tx('Klassenarbeiten', 'Class tests')}</h1><p class="muted">${tx('Training für deine nächsten Arbeiten – mit Bildern, Erklären (auch per Sprache) und Rechnen.', 'Practice for your next tests – with pictures, explaining (also by voice) and calculations.')}</p>
+  <div class="actions">${DECKS().map((d, i) => { const n = ITEMS().filter(q => q.d === d.id), g = D.d[d.id], dd = daysTo(d.date); return `<a class="act a${(i % 4) + 1}" href="#pt-${d.id}"><span aria-hidden="true">${d.icon}</span><b>${d.t}</b><span>${d.fach} · ${new Date(d.date + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}${dd >= 0 ? ` · ${dd === 0 ? tx('heute', 'today') : tx(`in ${dd} Tagen`, `in ${dd} days`)}` : ''}</span><span>${n.length} ${tx('Aufgaben', 'tasks')}${g ? ` · ${tx('Bestwert', 'best')} ${g.best} %` : ''}</span></a>`; }).join('')}</div>
+  <p class="note">${tx('Termine aus deinem Stundenplan. Die Bilder sind eigene schematische Zeichnungen.', 'Dates from your timetable. Pictures are own schematic drawings.')}</p>`;
+ }
+ function vDeck(id) {
+  const d = DECKS().find(x => x.id === id); if (!d) return vList();
+  const all = ITEMS().filter(q => q.d === id), c = t => all.filter(t).length, nw = all.filter(q => st().wrong[q.id]).length;
+  const btn = (m, ic, t, n) => n ? `<button class="act" data-pt="start" data-m="${m}"><span aria-hidden="true">${ic}</span><b>${t}</b><span>${n} ${tx('Aufgaben', 'tasks')}</span></button>` : '';
+  return `<p><a class="btn ghost" href="#pt">← ${tx('Alle Arbeiten', 'All tests')}</a></p><h1>${d.icon} ${d.t}</h1><p class="muted">${d.fach} · ${d.info || ''}</p>
+  <div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>`;
+ }
+ function vRun() {
+  const R = PR, d = DECKS().find(x => x.id === R.deck);
+  if (R.i >= R.list.length) { const pc = Math.round(R.pts / R.list.length * 100); return `<div class="endcard pop"><span class="medal big" aria-hidden="true">${pc >= 80 ? '🏆' : pc >= 50 ? '✅' : '💪'}</span><p class="big">${R.pts} / ${R.list.length} ${tx('richtig', 'correct')} (${pc} %)</p><p class="muted">${tx('Falsche Aufgaben findest du unter „Fehler wiederholen“.', 'Wrong tasks are under “Repeat mistakes”.')}</p><div class="row center"><button class="btn pri" data-pt="again">${tx('Nochmal', 'Again')}</button><a class="btn" href="#pt-${R.deck}">${tx('Zurück', 'Back')}</a></div></div>`; }
+  const q = R.list[R.i];
+  let body = '';
+  if (q.type === 'mc') {
+   R.opts = R.opts || shuffle([q.a, ...q.w]);
+   body = `<div class="opts">${R.opts.map((o, k) => `<button class="opt ${R.open ? (o === q.a ? 'ok' : o === R.picked ? 'no' : '') : ''}" data-pt="pick" data-k="${k}" ${R.open ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>`;
+   if (R.open) body += `<div class="ptfb ${R.picked === q.a ? 'good' : 'bad'}"><b>${R.picked === q.a ? tx('Richtig!', 'Correct!') : tx('Leider falsch.', 'Not quite.')}</b> ${R.picked === q.a ? '' : `${tx('Richtig ist', 'Correct is')}: <b>${esc(q.a)}</b>.`} ${q.why ? esc(q.why) : ''}</div>`;
+  }
+  if (q.type === 'explain') {
+   if (!R.open) body = `<p class="muted small">${tx('Erklär es laut oder schreib es auf – in ganzen Sätzen. Die App prüft, ob die wichtigen Punkte vorkommen.', 'Explain aloud or type it – in full sentences. The app checks whether the key points appear.')}</p><textarea id="ptans" class="ptta" rows="5" placeholder="${tx('Deine Erklärung …', 'Your explanation …')}">${esc(R.ans)}</textarea><div class="row"><button class="btn" data-pt="mic">🎤 ${tx('Antwort sprechen', 'Speak answer')}</button><button class="btn pri" data-pt="check">${tx('Prüfen', 'Check')}</button><button class="btn ghost" data-pt="reveal">${tx('Lösung zeigen', 'Show answer')}</button></div>`;
+   else body = `${R.ans ? `<p class="ptyour"><b>${tx('Deine Antwort', 'Your answer')}:</b> ${esc(R.ans)}</p>` : ''}<ul class="ptpts">${q.pts.map(([lab], k) => `<li class="${R.res && R.res.hits[k] ? 'hit' : 'miss'}">${R.res && R.res.hits[k] ? '✓' : '○'} ${esc(lab)}</li>`).join('')}</ul><div class="ptfb ${R.res && R.res.ok ? 'good' : 'bad'}">${R.res ? `<b>${R.res.hits.filter(Boolean).length} / ${q.pts.length} ${tx('Punkte genannt', 'points covered')}</b><br>` : ''}<b>${tx('Musterantwort', 'Model answer')}:</b> ${esc(q.model)}</div><button class="btn" data-pt="say" data-t="model">🔊 ${tx('Musterantwort vorlesen', 'Read model answer')}</button>`;
+  }
+  if (q.type === 'num') {
+   if (!R.open) body = `<div class="row ptnum"><input id="ptans" inputmode="decimal" autocomplete="off" placeholder="${tx('Ergebnis', 'Result')}" value="${esc(R.ans)}"><span class="unit">${esc(q.unit || '')}</span><button class="btn pri" data-pt="check">${tx('Prüfen', 'Check')}</button></div><p class="muted small">${tx('Komma oder Punkt sind egal. Kleine Rundungsunterschiede zählen als richtig.', 'Comma or point both work. Small rounding differences count as correct.')}</p>`;
+   else body = `<div class="ptfb ${R.res.ok ? 'good' : 'bad'}"><b>${R.res.ok ? tx('Richtig!', 'Correct!') : tx('Noch nicht.', 'Not yet.')}</b> ${tx('Lösung', 'Answer')}: <b>${String(q.ans).replace('.', ',')} ${esc(q.unit || '')}</b><br>${esc(q.steps || '')}</div>`;
+  }
+  return `<div class="ghead"><a class="btn ghost" href="#pt-${R.deck}">←</a><b>${d.icon} ${d.t}</b></div><div class="rprog">${bar(R.i / R.list.length * 100)}<span class="muted small">${R.i + 1}/${R.list.length}</span></div>
+  <div class="qcard big-q slide-in"><span class="lfbadge">${esc(d.t)}${q.sec ? ' · ' + esc(q.sec) : ''}${q.type === 'explain' ? ' · 🗣️' : q.type === 'num' ? ' · 🧮' : ''}</span>
+  <p class="qq">${esc(q.q)} <button class="ptspk" data-pt="say" data-t="q" aria-label="${tx('Frage vorlesen', 'Read question')}">🔊</button></p>${img(q)}${body}
+  ${R.open ? `<div class="row"><button class="btn pri ptnext" data-pt="next">${R.i + 1 < R.list.length ? tx('Weiter', 'Next') : tx('Auswertung', 'Results')} →</button></div>` : ''}</div>`;
+ }
+ KC.vPT = (R) => R.id === '' ? vList() : (PR && PR.deck === R.id && R.run ? vRun() : vDeck(R.id));
+ document.addEventListener('input', e => { if (e.target.id === 'ptans' && PR) PR.ans = e.target.value; });
+ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ptans' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-pt="check"]')?.click(); } });
+ document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pt]'); if (!b) return; const a = b.dataset.pt;
+  if (a === 'start') { const id = location.hash.slice(4); startPT(id, b.dataset.m); location.hash = `pt-${id}-run`; return; }
+  if (!PR) return; const q = PR.list[PR.i];
+  if (a === 'pick' && !PR.open) { PR.picked = PR.opts[+b.dataset.k]; done(PR.picked === q.a); A().fx(PR.picked === q.a, b); }
+  if (a === 'check') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : PR.ans; if (!String(PR.ans).trim()) { el && el.focus(); return; } check(); }
+  if (a === 'reveal') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : ''; PR.res = null; done(false); }
+  if (a === 'mic') listen(b);
+  if (a === 'say') sayPT(b.dataset.t === 'model' ? q.model : q.q + (q.type === 'mc' ? '. ' + (PR.opts || []).join('. ') : ''));
+  if (a === 'next') next();
+  if (a === 'again') { startPT(PR.deck, PR.mode); render(true); }
+ });
+})();

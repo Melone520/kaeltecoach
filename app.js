@@ -555,6 +555,7 @@ function route() {
  if ((m = h.match(/^spiel-([a-z][a-z0-9]*)(?:-(\d+))?$/))) return { r: 'game', g: m[1], n: m[2] ? +m[2] : 0 };
  if ((m = h.match(/^wissen(?:-(\d+))?$/))) return { r: 'wissen', n: m[1] ? +m[1] : 0 };
  if ((m = h.match(/^eigene-ueben(?:-([a-z0-9]+))?$/))) return { r: 'ownrun', id: m[1] || '' };
+ if ((m = h.match(/^pt(?:-([a-z0-9]+))?(-run)?$/))) return { r: 'pt', id: m[1] || '', run: !!m[2] };
  if (h === 'lf1') return { r: 'lf', n: 1 };
  return { r: ['home', 'felder', 'suche', 'spiele', 'profil', 'quellen', 'gp1', 'formeln', 'videos', 'termine', 'eigene', 'wiso', 'lernplan', 'statistik', 'challenges'].includes(h) ? h : 'home' };
 }
@@ -596,6 +597,7 @@ function vHome() {
   <div class="stat"><span class="sv">${S.ok}</span><span class="sl">${tx('richtige Antworten', 'correct answers')}</span></div>
   <div class="stat"><span class="sv">${Object.keys(S.badges).length}</span><span class="sl">${tx('Abzeichen', 'badges')}</span></div>
  </div>
+ <a class="gpcta" href="#pt"><span class="mixi" aria-hidden="true">📝</span><span><b>${tx('Klassenarbeiten', 'Class tests')}</b><span>${tx('log p-h · WB · Kältemittel · Elektromagnetismus – mit Bildern und Sprechen', 'log p-h · economics · refrigerants · electromagnetism – with pictures and speaking')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
  <a class="gpcta" href="#gp1"><span class="mixi" aria-hidden="true">🎯</span><span><b>${tx('Prüfung Teil 1', 'Exam part 1')}</b><span>${S.exam && S.exam.date ? (d => d >= 0 ? tx(`Noch ${d} Tage · Probeprüfung, Fachgespräch, Lernzettel`, `${d} days left · mock exam, discussion, notes`) : tx('Probeprüfung, Fachgespräch, Lernzettel', 'Mock exam, discussion, notes'))(Math.round((new Date(S.exam.date + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5)) : tx('Probeprüfung, Fachgespräch, Fehlerkiste, Lernzettel', 'Mock exam, discussion, mistake box, notes')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
  ${examCard()}
  ${backupCard()}
@@ -2209,7 +2211,7 @@ function render(keep, vt) {
  updateChips();
  let html = '';
  if (R.r === 'home') html = vHome(); else if (R.r === 'felder') html = vFields(); else if (R.r === 'lf') html = vLf(R.n); else if (R.r === 'unit') html = vUnit(R.u); else if (R.r === 'lek') html = vLek(R.n, R.k);
- else if (R.r === 'suche') html = vLookup(); else if (R.r === 'spiele') html = vGames(); else if (R.r === 'game') html = vGame(R); else if (R.r === 'profil') html = vProfile(); else if (R.r === 'gp1') html = vGp(); else if (R.r === 'wissen') html = vWissen(R.n); else if (R.r === 'formeln') html = vFormeln(); else if (R.r === 'videos') html = vVideos(); else if (R.r === 'termine') html = vTermine(); else if (R.r === 'wiso') html = vWiso(); else if (R.r === 'eigene') html = vEigene(); else if (R.r === 'lernplan') html = vPlanPage(); else if (R.r === 'statistik') html = vStats(); else if (R.r === 'challenges') html = vChall(); else if (R.r === 'ownrun') { if (!OWNRUN || OWNRUN.mat !== R.id) startOwn(R.id); html = `<div class="ghead"><a class="btn ghost" href="#eigene">←</a><h1><span aria-hidden="true">🗂️</span> ${tx('Eigene Karten', 'Own cards')}</h1></div>` + vOwnRun(); } else html = vSources();
+ else if (R.r === 'suche') html = vLookup(); else if (R.r === 'spiele') html = vGames(); else if (R.r === 'game') html = vGame(R); else if (R.r === 'profil') html = vProfile(); else if (R.r === 'gp1') html = vGp(); else if (R.r === 'pt') html = KC.vPT ? KC.vPT(R) : vHome(); else if (R.r === 'wissen') html = vWissen(R.n); else if (R.r === 'formeln') html = vFormeln(); else if (R.r === 'videos') html = vVideos(); else if (R.r === 'termine') html = vTermine(); else if (R.r === 'wiso') html = vWiso(); else if (R.r === 'eigene') html = vEigene(); else if (R.r === 'lernplan') html = vPlanPage(); else if (R.r === 'statistik') html = vStats(); else if (R.r === 'challenges') html = vChall(); else if (R.r === 'ownrun') { if (!OWNRUN || OWNRUN.mat !== R.id) startOwn(R.id); html = `<div class="ghead"><a class="btn ghost" href="#eigene">←</a><h1><span aria-hidden="true">🗂️</span> ${tx('Eigene Karten', 'Own cards')}</h1></div>` + vOwnRun(); } else html = vSources();
  view.innerHTML = html;
  view.classList.toggle('enter', !keep && !vt && !reduce() && !document.startViewTransition); if (!keep) void view.offsetWidth;
  if (!keep && !reduce()) { const h1 = view.querySelector('h1'); if (h1) h1.classList.add('frz'); }
@@ -2238,7 +2240,7 @@ view.addEventListener('keydown', e => { const h = holdOf(e); if (h && (e.key ===
 view.addEventListener('keyup', e => { const h = holdOf(e); if (h && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); spSet(h.dataset.hold, false); } });
 view.addEventListener('click', e => {
  const t = e.target;
- const opt = t.closest('.opt'); if (opt && !opt.disabled && opt.dataset.ownopt === undefined && opt.dataset.dgd === undefined && opt.dataset.k2 === undefined) { opt.dataset.runJ !== undefined ? answerRun(opt) : answerInline(opt); return; }
+ const opt = t.closest('.opt'); if (opt && !opt.disabled && opt.dataset.ownopt === undefined && opt.dataset.pt === undefined && opt.dataset.dgd === undefined && opt.dataset.k2 === undefined) { opt.dataset.runJ !== undefined ? answerRun(opt) : answerInline(opt); return; }
  const part = t.closest('.part'); if (part) { partClick(part); return; }
  const gb = t.closest('[data-g]'); if (gb) { playCycle(gb.dataset.g); const f = view.querySelector('.tile'); if (f) f.focus({ preventScroll: true }); return; }
  const tf = t.closest('[data-tf]'); if (tf) { answerTF(tf.dataset.tf === '1'); return; }
@@ -2731,4 +2733,5 @@ if (/^#spiel-bauteil/.test(location.hash) && PHOTOS().length) loadPhotos().then(
 render(true);
 })();
 
+window.KCAPP = { get S() { return S; }, save, render, shuffle, tx, esc, bar, today, addXP, fx, confetti };
 }
