@@ -1,5 +1,5 @@
 /* KälteCoach Service Worker: hält die App-Dateien für den Offline-Start bereit. */
-const CACHE = 'kaeltecoach-v46';
+const CACHE = 'kaeltecoach-v47';
 const FILES = ['./', './index.html', './content.js', './content2.js', './content3.js', './content4.js', './topics.js', './content5.js', './pt.js', './app.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
