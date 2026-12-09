@@ -597,7 +597,7 @@ function vHome() {
   <div class="stat"><span class="sv">${S.ok}</span><span class="sl">${tx('richtige Antworten', 'correct answers')}</span></div>
   <div class="stat"><span class="sv">${Object.keys(S.badges).length}</span><span class="sl">${tx('Abzeichen', 'badges')}</span></div>
  </div>
- <a class="gpcta" href="#pt"><span class="mixi" aria-hidden="true">📝</span><span><b>${tx('Klassenarbeiten', 'Class tests')}</b><span>${tx('log p-h · WB · Kältemittel · Elektromagnetismus – mit Bildern und Sprechen', 'log p-h · economics · refrigerants · electromagnetism – with pictures and speaking')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
+ <a class="gpcta" href="#pt"><span class="mixi" aria-hidden="true">📝</span><span><b>${tx('Anstehende Prüfungen', 'Upcoming tests')}</b><span>${tx('log p-h · WB · Kältemittel · Elektromagnetismus – mit Bildern und Sprechen', 'log p-h · economics · refrigerants · electromagnetism – with pictures and speaking')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
  <a class="gpcta" href="#gp1"><span class="mixi" aria-hidden="true">🎯</span><span><b>${tx('Prüfung Teil 1', 'Exam part 1')}</b><span>${S.exam && S.exam.date ? (d => d >= 0 ? tx(`Noch ${d} Tage · Probeprüfung, Fachgespräch, Lernzettel`, `${d} days left · mock exam, discussion, notes`) : tx('Probeprüfung, Fachgespräch, Lernzettel', 'Mock exam, discussion, notes'))(Math.round((new Date(S.exam.date + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5)) : tx('Probeprüfung, Fachgespräch, Fehlerkiste, Lernzettel', 'Mock exam, discussion, mistake box, notes')}</span></span><span class="arrow" aria-hidden="true">→</span></a>
  ${examCard()}
  ${backupCard()}
@@ -2204,8 +2204,9 @@ function render(keep, vt) {
  const R = route();
  document.documentElement.lang = S.lang;
  $('#langBtn').textContent = S.lang === 'de' ? 'EN' : 'DE'; $('#langBtn').setAttribute('aria-label', tx('Sprache wechseln zu Englisch', 'Switch language to German'));
- const navT = { home: tx('Start', 'Home'), felder: tx('Lernfelder', 'Fields'), wissen: tx('Wissen', 'Knowledge'), spiele: tx('Spiele', 'Games'), profil: tx('Profil', 'Profile') };
- document.querySelectorAll('[data-nav]').forEach(a => { const k = a.dataset.nav; a.querySelector('span').textContent = navT[k]; const cur = R.r === k || (k === 'felder' && ['lf', 'unit', 'lek'].includes(R.r)) || (k === 'spiele' && R.r === 'game') || (k === 'wissen' && ['suche', 'formeln', 'videos', 'eigene', 'ownrun', 'wiso'].includes(R.r)) || (k === 'home' && R.r === 'termine') || (k === 'home' && R.r === 'gp1'); cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+ const navT = { pt: tx('Prüfung', 'Tests'), home: tx('Start', 'Home'), felder: tx('Lernfelder', 'Fields'), wissen: tx('Wissen', 'Knowledge'), spiele: tx('Spiele', 'Games'), profil: tx('Profil', 'Profile') };
+ document.querySelectorAll('[data-nav]').forEach(a => { const k = a.dataset.nav; a.querySelector('span').textContent = navT[k]; const cur = R.r === k || (k === 'felder' && ['lf', 'unit', 'lek'].includes(R.r)) || (k === 'spiele' && R.r === 'game') || (k === 'wissen' && ['suche', 'formeln', 'videos', 'eigene', 'ownrun', 'wiso'].includes(R.r)) || (k === 'home' && R.r === 'termine') || (k === 'home' && R.r === 'gp1') || (k === 'pt' && R.r === 'pt'); cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+ { const pa = document.querySelector('[data-nav="pt"]'), on = !!(KC.ptActive && KC.ptActive()); if (pa) { pa.hidden = !on; pa.parentElement.classList.toggle('six', on); } }
  $('#kaltiBtn').setAttribute('aria-label', tx('Kälti fragen', 'Ask Kälti'));
  $('#footSrc').textContent = tx('Quellen', 'Sources');
  updateChips();

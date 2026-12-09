@@ -157,11 +157,42 @@
  }
  /* ---------- Ansichten ---------- */
  const daysTo = d => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+ const ustore = () => { const S = A().S; return (S.ptUser = S.ptUser || []); };
+ const fmtD = d => new Date(d + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
+ const cdTxt = dd => dd === 0 ? tx('heute', 'today') : dd === 1 ? tx('morgen', 'tomorrow') : dd > 0 ? tx(`in ${dd} Tagen`, `in ${dd} days`) : tx('vorbei', 'past');
+ KC.ptActive = () => { const t = today(); return DECKS().some(d => d.date >= t) || ustore().some(u => u.date >= t); };
+ let EDIT = null;
+ function uCard(u) {
+  const dd = daysTo(u.date), mats = (A().S.own && A().S.own.mats) || [], m = mats.find(x => x.id === u.mat);
+  return `<div class="ptu ${dd >= 0 && dd <= 3 ? 'soon' : ''} ${dd < 0 ? 'ptpast' : ''}"><div class="ptuh"><b>📝 ${esc(u.fach)}${u.lehrer ? ` · ${esc(u.lehrer)}` : ''}</b><span class="cd">${cdTxt(dd)}</span></div>
+  <div class="muted small">${fmtD(u.date)}${u.std ? ` · ${esc(u.std.replace(/\.$/, ''))}. ${tx('Stunde', 'period')}` : ''}</div>${u.thema ? `<p style="margin:6px 0">${esc(u.thema)}</p>` : ''}${u.note ? `<p class="muted small" style="margin:4px 0">${esc(u.note)}</p>` : ''}
+  <div class="row">${m ? `<a class="btn pri" href="#eigene-ueben-${m.id}">✍️ ${tx('Üben', 'Practise')}: ${esc(m.title)}</a>` : ''}${u.deck ? `<a class="btn pri" href="#pt-${u.deck}">🎯 ${tx('Training öffnen', 'Open training')}</a>` : ''}<button class="btn ghost" data-pt="uedit" data-id="${u.id}">✏️</button><button class="btn ghost" data-pt="udel" data-id="${u.id}" aria-label="${tx('Löschen', 'Delete')}">🗑️</button></div></div>`;
+ }
+ function uForm() {
+  const u = EDIT ? ustore().find(x => x.id === EDIT) || {} : {}, mats = (A().S.own && A().S.own.mats) || [];
+  return `<details class="card" ${EDIT ? 'open' : ''} style="padding:12px 14px;border-radius:16px"><summary><b>➕ ${EDIT ? tx('Prüfung bearbeiten', 'Edit test') : tx('Prüfung eintragen', 'Add a test')}</b></summary>
+  <form id="ptadd" class="ptform" style="margin-top:10px"><input name="fach" required maxlength="40" placeholder="${tx('Fach, z. B. Mathe, LF 3, Englisch', 'Subject')}" value="${esc(u.fach || '')}">
+  <div class="two"><input name="date" type="date" required value="${esc(u.date || '')}"><input name="std" maxlength="10" placeholder="${tx('Stunde, z. B. 3./4.', 'Period')}" value="${esc(u.std || '')}"></div>
+  <input name="lehrer" maxlength="20" placeholder="${tx('Lehrer-Kürzel (optional)', 'Teacher (optional)')}" value="${esc(u.lehrer || '')}">
+  <input name="thema" maxlength="120" placeholder="${tx('Thema, z. B. Ohmsches Gesetz, Reihenschaltung', 'Topic')}" value="${esc(u.thema || '')}">
+  <textarea name="note" rows="2" maxlength="300" placeholder="${tx('Notizen (Hilfsmittel, Seiten im Buch …)', 'Notes')}">${esc(u.note || '')}</textarea>
+  <select name="mat"><option value="">${tx('Eigenes Lernmaterial verknüpfen (optional)', 'Link own material (optional)')}</option>${mats.map(m => `<option value="${m.id}" ${u.mat === m.id ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}</select>
+  <select name="deck"><option value="">${tx('Training aus der App verknüpfen (optional)', 'Link app training (optional)')}</option>${DECKS().map(d => `<option value="${d.id}" ${u.deck === d.id ? 'selected' : ''}>${esc(d.t)}</option>`).join('')}</select>
+  <div class="row"><button class="btn pri" type="submit">${EDIT ? tx('Speichern', 'Save') : tx('Eintragen', 'Add')}</button>${EDIT ? `<button class="btn ghost" type="button" data-pt="ucancel">${tx('Abbrechen', 'Cancel')}</button>` : ''}</div>
+  <p class="muted small">${tx('Tipp: Eigene Lernkarten lädst du unter Wissen → Eigene. Vergangene Prüfungen verschwinden aus der Leiste, sobald nichts mehr ansteht.', 'Tip: add own flashcards under Knowledge → Own.')}</p></form></details>`;
+ }
  function vList() {
-  const D = st();
-  return `<h1>🎯 ${tx('Klassenarbeiten', 'Class tests')}</h1><p class="muted">${tx('Training für deine nächsten Arbeiten – mit Bildern, Erklären (auch per Sprache) und Rechnen.', 'Practice for your next tests – with pictures, explaining (also by voice) and calculations.')}</p>
-  <div class="actions">${DECKS().map((d, i) => { const n = ITEMS().filter(q => q.d === d.id), g = D.d[d.id], dd = daysTo(d.date); return `<a class="act a${(i % 4) + 1}" href="#pt-${d.id}"><span aria-hidden="true">${d.icon}</span><b>${d.t}</b><span>${d.fach} · ${new Date(d.date + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}${dd >= 0 ? ` · ${dd === 0 ? tx('heute', 'today') : tx(`in ${dd} Tagen`, `in ${dd} days`)}` : ''}</span><span>${n.length} ${tx('Aufgaben', 'tasks')}${g ? ` · ${tx('Bestwert', 'best')} ${g.best} %` : ''}</span></a>`; }).join('')}</div>
-  <p class="note">${tx('Termine aus deinem Stundenplan. Die Bilder sind eigene schematische Zeichnungen.', 'Dates from your timetable. Pictures are own schematic drawings.')}</p>`;
+  const D = st(), t = today(), us = ustore().slice().sort((a, b) => a.date.localeCompare(b.date));
+  const deckCard = (d, i) => { const n = ITEMS().filter(q => q.d === d.id), g = D.d[d.id], dd = daysTo(d.date); return `<a class="act a${(i % 4) + 1}" href="#pt-${d.id}"><span aria-hidden="true">${d.icon}</span><b>${d.t}</b><span>${d.fach} · ${fmtD(d.date)} · ${cdTxt(dd)}</span><span>${n.length} ${tx('Aufgaben', 'tasks')}${g ? ` · ${tx('Bestwert', 'best')} ${g.best} %` : ''}</span></a>`; };
+  const up = DECKS().filter(d => d.date >= t), past = DECKS().filter(d => d.date < t);
+  const next = [...up.map(d => ({ date: d.date, t: d.t })), ...us.filter(u => u.date >= t).map(u => ({ date: u.date, t: u.fach }))].sort((a, b) => a.date.localeCompare(b.date))[0];
+  return `<h1>📝 ${tx('Anstehende Prüfungen', 'Upcoming tests')}</h1><p class="muted">${tx('Übergangsbereich für deine Klassenarbeiten – mit Training, Bildern, Erklären per Sprache und Rechnen. Der Reiter verschwindet, wenn nichts mehr ansteht.', 'Temporary area for your class tests.')}</p>
+  ${next ? `<div class="note box">⏰ ${tx('Als Nächstes', 'Next up')}: <b>${esc(next.t)}</b> – ${fmtD(next.date)} (${cdTxt(daysTo(next.date))})</div>` : ''}
+  ${up.length ? `<h2 class="sec">🎯 ${tx('Training aus der App', 'App training')}</h2><div class="actions">${up.map(deckCard).join('')}</div>` : ''}
+  <h2 class="sec">🗓️ ${tx('Deine eingetragenen Prüfungen', 'Your tests')}</h2>${us.filter(u => u.date >= t).map(uCard).join('') || `<p class="muted">${tx('Noch nichts eingetragen.', 'Nothing added yet.')}</p>`}
+  ${uForm()}
+  ${past.length || us.some(u => u.date < t) ? `<details style="margin-top:14px"><summary class="muted">${tx('Vergangene Prüfungen', 'Past tests')}</summary>${us.filter(u => u.date < t).map(uCard).join('')}<div class="actions">${past.map(deckCard).join('')}</div></details>` : ''}
+  <p class="note">${tx('Die Bilder im Training sind eigene schematische Zeichnungen.', 'Pictures are own schematic drawings.')}</p>`;
  }
  function vDeck(id) {
   const d = DECKS().find(x => x.id === id); if (!d) return vList();
@@ -194,11 +225,21 @@
   ${R.open ? `<div class="row"><button class="btn pri ptnext" data-pt="next">${R.i + 1 < R.list.length ? tx('Weiter', 'Next') : tx('Auswertung', 'Results')} →</button></div>` : ''}</div>`;
  }
  KC.vPT = (R) => R.id === '' ? vList() : (PR && PR.deck === R.id && R.run ? vRun() : vDeck(R.id));
+ document.addEventListener('submit', e => {
+  if (e.target.id !== 'ptadd') return; e.preventDefault(); const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
+  const rec = { fach: g('fach'), date: g('date'), std: g('std'), lehrer: g('lehrer'), thema: g('thema'), note: g('note'), mat: g('mat'), deck: g('deck') };
+  if (!rec.fach || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) return;
+  const U = ustore(); if (EDIT) { const u = U.find(x => x.id === EDIT); if (u) Object.assign(u, rec); EDIT = null; } else U.push(Object.assign({ id: Date.now().toString(36) }, rec));
+  save(); render(true);
+ });
  document.addEventListener('input', e => { if (e.target.id === 'ptans' && PR) PR.ans = e.target.value; });
  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ptans' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-pt="check"]')?.click(); } });
  document.addEventListener('click', e => {
   const b = e.target.closest('[data-pt]'); if (!b) return; const a = b.dataset.pt;
   if (a === 'start') { const id = location.hash.slice(4); startPT(id, b.dataset.m); location.hash = `pt-${id}-run`; return; }
+  if (a === 'uedit') { EDIT = b.dataset.id; render(true); setTimeout(() => document.getElementById('ptadd')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); return; }
+  if (a === 'ucancel') { EDIT = null; render(true); return; }
+  if (a === 'udel') { if (confirm(tx('Diese Prüfung löschen?', 'Delete this test?'))) { const U = ustore(), i = U.findIndex(x => x.id === b.dataset.id); if (i >= 0) U.splice(i, 1); save(); render(true); } return; }
   if (!PR) return; const q = PR.list[PR.i];
   if (a === 'pick' && !PR.open) { PR.picked = PR.opts[+b.dataset.k]; done(PR.picked === q.a); A().fx(PR.picked === q.a, b); }
   if (a === 'check') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : PR.ans; if (!String(PR.ans).trim()) { el && el.focus(); return; } check(); }

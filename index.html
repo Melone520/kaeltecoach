@@ -775,6 +775,9 @@ html.rm *,html.rm *::before{animation:none!important;transition:none!important}
 .ptpts{list-style:none;padding:0;margin:8px 0}.ptpts li{padding:4px 0}.ptpts li.hit{color:#2e9d62;font-weight:600}.ptpts li.miss{opacity:.75}
 .ptyour{font-size:.92rem;opacity:.85}.ptspk{border:0;background:none;font-size:1.1rem;cursor:pointer;padding:0 4px;vertical-align:middle}
 button.act{border:0;font:inherit;text-align:left;cursor:pointer}button.act:nth-child(6n+1){background:linear-gradient(140deg,#2f7de1,#5fb4ee)}button.act:nth-child(6n+2){background:linear-gradient(140deg,#8e4fc4,#c18be8)}button.act:nth-child(6n+3){background:linear-gradient(140deg,#e0453a,#ff8a6a)}button.act:nth-child(6n+4){background:linear-gradient(140deg,#1d8a5b,#4cc38a)}button.act:nth-child(6n+5){background:linear-gradient(140deg,#455a75,#7c93b0)}button.act:nth-child(6n){background:linear-gradient(140deg,#d07a12,#f2b04a)}
+.nav.six{grid-template-columns:repeat(6,minmax(0,1fr))}.nav.six a{font-size:10.5px;letter-spacing:-.2px}.nav a[hidden]{display:none}
+.ptform{display:grid;gap:8px}.ptform input,.ptform select,.ptform textarea{font:inherit;padding:9px 11px;border-radius:11px;border:1.5px solid rgba(127,127,127,.4);background:transparent;color:inherit}.ptform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ptu{padding:12px 14px;border-radius:16px;border:1.5px solid rgba(127,127,127,.3);margin:8px 0}.ptu .ptuh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ptu .cd{font-weight:700;white-space:nowrap}.ptu.soon{border-color:#e0453a}.ptpast{opacity:.6}
 [data-pt="mic"].listening{background:#e0453a;color:#fff}
 </style>
 </head>
@@ -785,6 +788,7 @@ button.act{border:0;font:inherit;text-align:left;cursor:pointer}button.act:nth-c
   KälteCoach</a>
  <nav class="nav" aria-label="Hauptnavigation">
   <a href="#home" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span></span></a>
+  <a href="#pt" data-nav="pt" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4M9 17h6"/></svg><span></span></a>
   <a href="#felder" data-nav="felder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span></span></a>
   <a href="#wissen" data-nav="wissen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2"/><path d="M20 19v3H6"/><path d="M9 7h7M9 11h5"/></svg><span></span></a>
   <a href="#spiele" data-nav="spiele"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1-8.5 6"/><path d="M3 3v6h6"/></svg><span></span></a>
