@@ -130,7 +130,7 @@
  const vScore = v => (/natural|neural|online|premium|enhanced|wavenet|studio/i.test(v.name) ? 10 : 0) + (/google/i.test(v.name) ? 3 : 0) + (v.localService === false ? 2 : 0) + (/de-de/i.test(v.lang) ? 1 : 0);
  const pickVoice = () => { const L = deVoices(), want = st().voice; return L.find(v => v.name === want) || L.sort((a, b) => vScore(b) - vScore(a))[0]; };
  try { speechSynthesis.onvoiceschanged = () => { if (/-hoeren$/.test(location.hash) && !(POD && POD.playing)) render(true); }; } catch (e) { }
- function sayPT(t) { if (!('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ' ').replace(/·/g, ' mal ').replace(/÷/g, ' geteilt durch ').replace(/=/g, ' gleich ').replace(/→/g, ', dann ')); u.lang = 'de-DE'; u.rate = 1; const v = pickVoice(); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
+ function sayPT(t) { if (!('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ' ').replace(/·/g, ' mal ').replace(/÷/g, ' geteilt durch ').replace(/=/g, ' gleich ').replace(/→/g, ', dann ')); u.lang = 'de-DE'; u.rate = 1; u.pitch = +(st().pitch || 1); const v = pickVoice(); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
  let rec = null;
  function listen(btn) {
   const SRc = window.SpeechRecognition || window.webkitSpeechRecognition; const ta = document.getElementById('ptans');
@@ -249,7 +249,7 @@
   let S = sents(e.parts[POD.p]);
   if (POD.s >= S.length) { POD.s = 0; POD.p++; if (POD.p >= e.parts.length) { heard()[e.d + '|' + e.t] = 1; save(); if (POD.auto && POD.e + 1 < L.length) { POD.e++; POD.p = 0; render(true); setTimeout(podSpeak, 600); } else { POD.p = 0; POD.playing = false; render(true); } return; } S = sents(e.parts[POD.p]); }
   podUI();
-  const u = new SpeechSynthesisUtterance(spk(S[POD.s])); u.lang = 'de-DE'; u.rate = POD.rate;
+  const u = new SpeechSynthesisUtterance(spk(S[POD.s])); u.lang = 'de-DE'; u.rate = POD.rate; u.pitch = +(st().pitch || 1);
   const v = pickVoice(); if (v) u.voice = v;
   const tok = POD.tok = (POD.tok || 0) + 1;
   u.onend = () => { if (!POD || tok !== POD.tok || !POD.playing) return; POD.s++; setTimeout(podSpeak, POD.s >= S.length ? 450 : 80); };
@@ -271,7 +271,12 @@
   ${e.img ? `<div class="ptfig">${KC.PTIMG[e.img[0]](...e.img.slice(1))}</div>` : ''}
   <div class="podbar"><i id="podprog"></i></div>
   <div class="podctl"><button class="btn" data-pt="pprev" aria-label="${tx('Vorherige Folge', 'Previous')}">⏮</button><button class="btn" data-pt="pback" aria-label="${tx('Absatz zurück', 'Back')}">↺</button><button class="btn pri podplay" id="podplay" data-pt="pplay" aria-label="Play/Pause">${POD.playing ? '⏸' : '▶'}</button><button class="btn" data-pt="pfwd" aria-label="${tx('Absatz vor', 'Forward')}">↻</button><button class="btn" data-pt="pnext" aria-label="${tx('Nächste Folge', 'Next')}">⏭</button></div>
-  <div class="podopt"><label>${tx('Tempo', 'Speed')} <select id="podrate">${[0.8, 0.9, 1, 1.1, 1.25, 1.4].map(r => `<option value="${r}" ${r === POD.rate ? 'selected' : ''}>${String(r).replace('.', ',')}×</option>`).join('')}</select></label>${deVoices().length > 1 ? `<label>${tx('Stimme', 'Voice')} <select id="podvoice">${deVoices().sort((a, b) => vScore(b) - vScore(a)).map(v => `<option ${v === pickVoice() ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label><button class="btn ghost small" data-pt="ptest">🔊 ${tx('Stimme testen', 'Test voice')}</button>` : ''}<label><input type="checkbox" id="podauto" ${POD.auto ? 'checked' : ''}> ${tx('Nächste Folge automatisch', 'Autoplay next')}</label></div>
+  <div class="podvoice"><b>🎙️ ${tx('Stimme', 'Voice')}</b>
+  <div class="pchips">${(deVoices().length ? deVoices().sort((a, b) => vScore(b) - vScore(a)) : [{ name: '' }]).map((v, k) => `<button class="chipbtn ${!v.name || v.name === (pickVoice() || {}).name ? 'sel' : ''}" data-pt="pvoice" data-v="${esc(v.name)}">${v.name ? esc(v.name.replace(/^(Google|Microsoft)\s*/i, '').replace(/\s*\((Natural|Germany|Deutschland)\)/ig, '').replace(/Deutsch( \(?Deutschland\)?)?/i, 'Deutsch') + (k ? ' ' + (k + 1) : '') || 'Stimme ' + (k + 1)) : tx('Handy-Stimme', 'Phone voice')}</button>`).join('')}</div>
+  <div class="pchips">${[['0.75', '🐻 ' + tx('Tief', 'Deep')], ['1', '🙂 Normal'], ['1.3', '🐦 ' + tx('Hell', 'Bright')]].map(([p, l]) => `<button class="chipbtn ${String(st().pitch || 1) === String(+p) ? 'sel' : ''}" data-pt="ppitch" data-p="${p}">${l}</button>`).join('')}</div>
+  <div class="row"><button class="btn small" data-pt="ptest">🔊 ${tx('Probehören', 'Preview')}</button><a class="btn small ghost" href="intent:#Intent;action=com.android.settings.TTS_SETTINGS;end">⚙️ ${tx('Weitere Stimmen am Handy', 'More phone voices')}</a></div>
+  ${deVoices().length < 2 ? `<p class="muted small">${tx('Dein Handy bietet der App nur eine deutsche Stimme an. Andere Sprecher wählst du über „Weitere Stimmen am Handy“: Google-Sprachausgabe → ⚙️ → Deutsch → Stimme I–V antippen. Danach App neu öffnen.', 'Only one German voice available. Pick other speakers in your phone settings.')}</p>` : ''}</div>
+  <div class="podopt"><label>${tx('Tempo', 'Speed')} <select id="podrate">${[0.8, 0.9, 1, 1.1, 1.25, 1.4].map(r => `<option value="${r}" ${r === POD.rate ? 'selected' : ''}>${String(r).replace('.', ',')}×</option>`).join('')}</select></label><label><input type="checkbox" id="podauto" ${POD.auto ? 'checked' : ''}> ${tx('Nächste Folge automatisch', 'Autoplay next')}</label></div>
   <div class="podtext">${e.parts.map((t, p) => `<p data-pt="pjump" data-p="${p}">${sents(t).map((x, k) => `<span class="pods" id="ps-${p}-${k}">${esc(x)}</span>`).join('')}</p>`).join('')}</div>
   <p class="muted small">${tx('Tipp: Tippe auf einen Absatz, um dort weiterzuhören. Bildschirm bitte anlassen – bei gesperrtem Handy stoppt das Vorlesen im Browser.', 'Tip: tap a paragraph to jump there. Keep the screen on.')}</p></div>
   <h3>${tx('Alle Folgen', 'All episodes')}</h3><div class="podlist">${L.map((x, k) => `<button class="podep ${k === POD.e ? 'cur' : ''}" data-pt="pep" data-k="${k}"><span>${H[x.d + '|' + x.t] ? '✅' : k === POD.e ? '🎧' : '○'}</span><b>${k + 1}. ${esc(x.t)}</b><span class="muted small">~${min(x)} min</span></button>`).join('')}</div>`;
@@ -284,9 +289,10 @@
   if (e.target.id === 'podvoice') { st().voice = e.target.value; save(); if (POD.playing) podPlay(true); else sayPT('Hallo! So klinge ich, wenn ich dir die Kältetechnik erkläre.'); }
  });
  document.addEventListener('click', e => {
-  const b = e.target.closest('[data-pt]'); if (!b || !POD || !/^p(play|prev|next|back|fwd|ep|jump|test)$/.test(b.dataset.pt)) return; const a = b.dataset.pt, L = POD.list;
+  const b = e.target.closest('[data-pt]'); if (!b || !POD || !/^p(play|prev|next|back|fwd|ep|jump|test|voice|pitch)$/.test(b.dataset.pt)) return; const a = b.dataset.pt, L = POD.list;
   const go = k => { const was = POD.playing; podPlay(false); POD.e = Math.max(0, Math.min(L.length - 1, k)); POD.p = 0; POD.s = 0; render(true); if (was) podPlay(true); };
   if (a === 'pplay') podPlay(!POD.playing);
+  if (a === 'pvoice' || a === 'ppitch') { if (a === 'pvoice') { if (b.dataset.v) st().voice = b.dataset.v; } else st().pitch = +b.dataset.p; save(); const was = POD.playing; podPlay(false); render(true); if (was) podPlay(true); else sayPT('Hallo! So klinge ich, wenn ich dir die Kältetechnik erkläre.'); return; }
   if (a === 'ptest') { podPlay(false); sayPT('Hallo! So klinge ich, wenn ich dir die Kältetechnik erkläre.'); }
   if (a === 'pprev') go(POD.p === 0 && POD.s === 0 ? POD.e - 1 : POD.e);
   if (a === 'pnext') go(POD.e + 1);
