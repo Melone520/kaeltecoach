@@ -555,7 +555,7 @@ function route() {
  if ((m = h.match(/^spiel-([a-z][a-z0-9]*)(?:-(\d+))?$/))) return { r: 'game', g: m[1], n: m[2] ? +m[2] : 0 };
  if ((m = h.match(/^wissen(?:-(\d+))?$/))) return { r: 'wissen', n: m[1] ? +m[1] : 0 };
  if ((m = h.match(/^eigene-ueben(?:-([a-z0-9]+))?$/))) return { r: 'ownrun', id: m[1] || '' };
- if ((m = h.match(/^pt(?:-([a-z0-9]+))?(-run)?$/))) return { r: 'pt', id: m[1] || '', run: !!m[2] };
+ if ((m = h.match(/^pt(?:-([a-z0-9]+))?(-run|-hoeren)?$/))) return { r: 'pt', id: m[1] || '', run: m[2] === '-run', pod: m[2] === '-hoeren' };
  if (h === 'lf1') return { r: 'lf', n: 1 };
  return { r: ['home', 'felder', 'suche', 'spiele', 'profil', 'quellen', 'gp1', 'formeln', 'videos', 'termine', 'eigene', 'wiso', 'lernplan', 'statistik', 'challenges'].includes(h) ? h : 'home' };
 }

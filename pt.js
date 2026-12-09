@@ -199,7 +199,7 @@
   const all = ITEMS().filter(q => q.d === id), c = t => all.filter(t).length, nw = all.filter(q => st().wrong[q.id]).length;
   const btn = (m, ic, t, n) => n ? `<button class="act" data-pt="start" data-m="${m}"><span aria-hidden="true">${ic}</span><b>${t}</b><span>${n} ${tx('Aufgaben', 'tasks')}</span></button>` : '';
   return `<p><a class="btn ghost" href="#pt">← ${tx('Alle Arbeiten', 'All tests')}</a></p><h1>${d.icon} ${d.t}</h1><p class="muted">${d.fach} · ${d.info || ''}</p>
-  <div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>`;
+  ${EPS(id).length ? `<a class="podcta" href="#pt-${id}-hoeren"><span aria-hidden="true">🎧</span><b>${tx('Anhören – Podcast', 'Listen – podcast')}</b><span>${EPS(id).length} ${tx('Folgen', 'episodes')} · ${tx('erklärt alles zum Zuhören', 'explains everything')}</span></a>` : ''}<div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>`;
  }
  function vRun() {
   const R = PR, d = DECKS().find(x => x.id === R.deck);
@@ -224,7 +224,70 @@
   <p class="qq">${esc(q.q)} <button class="ptspk" data-pt="say" data-t="q" aria-label="${tx('Frage vorlesen', 'Read question')}">🔊</button></p>${img(q)}${body}
   ${R.open ? `<div class="row"><button class="btn pri ptnext" data-pt="next">${R.i + 1 < R.list.length ? tx('Weiter', 'Next') : tx('Auswertung', 'Results')} →</button></div>` : ''}</div>`;
  }
- KC.vPT = (R) => R.id === '' ? vList() : (PR && PR.deck === R.id && R.run ? vRun() : vDeck(R.id));
+
+ /* ---------- Hör-Modus (Podcast) ---------- */
+ const EPS = id => (KC.PT.audio || []).filter(e => e.d === id);
+ const sents = t => String(t).match(/[^.!?]+[.!?]*(\s+|$)/g) || [t];
+ const spk = t => String(t).replace(/(\d)\.(\d{3})/g, '$1$2').replace(/(\d),(\d)/g, '$1 komma $2').replace(/\bR(\d)/g, 'R $1').replace(/%/g, ' Prozent');
+ let POD = null, WL = null;
+ const heard = () => (st().heard = st().heard || {});
+ function podStop() { if (POD) POD.playing = false; try { speechSynthesis.cancel(); } catch (e) { } try { WL && WL.release(); } catch (e) { } WL = null; }
+ function podUI() {
+  document.querySelectorAll('.pods.on').forEach(x => x.classList.remove('on'));
+  if (!POD) return; const el = document.getElementById(`ps-${POD.p}-${POD.s}`);
+  if (el) { el.classList.add('on'); if (POD.playing) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  const pb = document.getElementById('podplay'); if (pb) pb.textContent = POD.playing ? '⏸' : '▶';
+  const L = POD.list, e = L[POD.e]; const tot = e.parts.length; const pr = document.getElementById('podprog'); if (pr) pr.style.width = Math.round((POD.p + POD.s / Math.max(1, sents(e.parts[POD.p]).length)) / tot * 100) + '%';
+ }
+ function podSpeak() {
+  if (!POD || !POD.playing) return; const L = POD.list, e = L[POD.e];
+  if (!e) { POD.playing = false; podUI(); return; }
+  let S = sents(e.parts[POD.p]);
+  if (POD.s >= S.length) { POD.s = 0; POD.p++; if (POD.p >= e.parts.length) { heard()[e.d + '|' + e.t] = 1; save(); if (POD.auto && POD.e + 1 < L.length) { POD.e++; POD.p = 0; render(true); setTimeout(podSpeak, 600); } else { POD.p = 0; POD.playing = false; render(true); } return; } S = sents(e.parts[POD.p]); }
+  podUI();
+  const u = new SpeechSynthesisUtterance(spk(S[POD.s])); u.lang = 'de-DE'; u.rate = POD.rate;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('de')); if (v) u.voice = v;
+  const tok = POD.tok = (POD.tok || 0) + 1;
+  u.onend = () => { if (!POD || tok !== POD.tok || !POD.playing) return; POD.s++; setTimeout(podSpeak, POD.s >= S.length ? 450 : 80); };
+  u.onerror = u.onend;
+  try { speechSynthesis.speak(u); } catch (err) { }
+ }
+ function podPlay(on) {
+  if (!('speechSynthesis' in window)) { alert(tx('Dein Browser kann nicht vorlesen.', 'Your browser cannot read aloud.')); return; }
+  POD.playing = on; POD.tok = (POD.tok || 0) + 1; try { speechSynthesis.cancel(); } catch (e) { }
+  if (on) { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => WL = w).catch(() => { }); } catch (e) { } setTimeout(podSpeak, 120); }
+  else { try { WL && WL.release(); } catch (e) { } WL = null; podUI(); }
+ }
+ function vPod(id) {
+  const d = DECKS().find(x => x.id === id), L = EPS(id); if (!d || !L.length) return vDeck(id);
+  if (!POD || POD.deck !== id) { podStop(); POD = { deck: id, list: L, e: 0, p: 0, s: 0, playing: false, rate: +(st().rate || 1), auto: true }; }
+  const e = L[POD.e], H = heard(), min = x => Math.max(1, Math.round(x.parts.join(' ').split(/\s+/).length / 115 / POD.rate));
+  return `<div class="ghead"><a class="btn ghost" href="#pt-${id}">←</a><b>🎧 ${d.t}</b></div>
+  <div class="podcard"><div class="podtop"><span class="lfbadge">${tx('Folge', 'Episode')} ${POD.e + 1}/${L.length} · ~${min(e)} min</span><h2>${esc(e.t)}</h2></div>
+  ${e.img ? `<div class="ptfig">${KC.PTIMG[e.img[0]](...e.img.slice(1))}</div>` : ''}
+  <div class="podbar"><i id="podprog"></i></div>
+  <div class="podctl"><button class="btn" data-pt="pprev" aria-label="${tx('Vorherige Folge', 'Previous')}">⏮</button><button class="btn" data-pt="pback" aria-label="${tx('Absatz zurück', 'Back')}">↺</button><button class="btn pri podplay" id="podplay" data-pt="pplay" aria-label="Play/Pause">${POD.playing ? '⏸' : '▶'}</button><button class="btn" data-pt="pfwd" aria-label="${tx('Absatz vor', 'Forward')}">↻</button><button class="btn" data-pt="pnext" aria-label="${tx('Nächste Folge', 'Next')}">⏭</button></div>
+  <div class="podopt"><label>${tx('Tempo', 'Speed')} <select id="podrate">${[0.8, 0.9, 1, 1.1, 1.25, 1.4].map(r => `<option value="${r}" ${r === POD.rate ? 'selected' : ''}>${String(r).replace('.', ',')}×</option>`).join('')}</select></label><label><input type="checkbox" id="podauto" ${POD.auto ? 'checked' : ''}> ${tx('Nächste Folge automatisch', 'Autoplay next')}</label></div>
+  <div class="podtext">${e.parts.map((t, p) => `<p data-pt="pjump" data-p="${p}">${sents(t).map((x, k) => `<span class="pods" id="ps-${p}-${k}">${esc(x)}</span>`).join('')}</p>`).join('')}</div>
+  <p class="muted small">${tx('Tipp: Tippe auf einen Absatz, um dort weiterzuhören. Bildschirm bitte anlassen – bei gesperrtem Handy stoppt das Vorlesen im Browser.', 'Tip: tap a paragraph to jump there. Keep the screen on.')}</p></div>
+  <h3>${tx('Alle Folgen', 'All episodes')}</h3><div class="podlist">${L.map((x, k) => `<button class="podep ${k === POD.e ? 'cur' : ''}" data-pt="pep" data-k="${k}"><span>${H[x.d + '|' + x.t] ? '✅' : k === POD.e ? '🎧' : '○'}</span><b>${k + 1}. ${esc(x.t)}</b><span class="muted small">~${min(x)} min</span></button>`).join('')}</div>`;
+ }
+ window.addEventListener('hashchange', () => { if (!/-hoeren$/.test(location.hash)) podStop(); });
+ document.addEventListener('change', e => {
+  if (!POD) return;
+  if (e.target.id === 'podrate') { POD.rate = +e.target.value; st().rate = POD.rate; save(); if (POD.playing) podPlay(true); }
+  if (e.target.id === 'podauto') POD.auto = e.target.checked;
+ });
+ document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pt]'); if (!b || !POD || !/^p(play|prev|next|back|fwd|ep|jump)$/.test(b.dataset.pt)) return; const a = b.dataset.pt, L = POD.list;
+  const go = k => { const was = POD.playing; podPlay(false); POD.e = Math.max(0, Math.min(L.length - 1, k)); POD.p = 0; POD.s = 0; render(true); if (was) podPlay(true); };
+  if (a === 'pplay') podPlay(!POD.playing);
+  if (a === 'pprev') go(POD.p === 0 && POD.s === 0 ? POD.e - 1 : POD.e);
+  if (a === 'pnext') go(POD.e + 1);
+  if (a === 'pep') { go(+b.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (a === 'pback' || a === 'pfwd' || a === 'pjump') { const n = L[POD.e].parts.length; POD.p = a === 'pjump' ? +b.dataset.p : Math.max(0, Math.min(n - 1, POD.p + (a === 'pfwd' ? 1 : (POD.s > 0 ? 0 : -1)))); POD.s = 0; if (POD.playing) podPlay(true); else podUI(); }
+ });
+ KC.vPT = (R) => R.id === '' ? vList() : R.pod ? vPod(R.id) : (PR && PR.deck === R.id && R.run ? vRun() : vDeck(R.id));
  document.addEventListener('submit', e => {
   if (e.target.id !== 'ptadd') return; e.preventDefault(); const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
   const rec = { fach: g('fach'), date: g('date'), std: g('std'), lehrer: g('lehrer'), thema: g('thema'), note: g('note'), mat: g('mat'), deck: g('deck') };
@@ -236,7 +299,7 @@
  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ptans' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-pt="check"]')?.click(); } });
  document.addEventListener('click', e => {
   const b = e.target.closest('[data-pt]'); if (!b) return; const a = b.dataset.pt;
-  if (a === 'start') { const id = location.hash.slice(4); startPT(id, b.dataset.m); location.hash = `pt-${id}-run`; return; }
+  if (a === 'start') { const id = location.hash.slice(4).replace(/-.*/, ''); startPT(id, b.dataset.m); location.hash = `pt-${id}-run`; return; }
   if (a === 'uedit') { EDIT = b.dataset.id; render(true); setTimeout(() => document.getElementById('ptadd')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); return; }
   if (a === 'ucancel') { EDIT = null; render(true); return; }
   if (a === 'udel') { if (confirm(tx('Diese Prüfung löschen?', 'Delete this test?'))) { const U = ustore(), i = U.findIndex(x => x.id === b.dataset.id); if (i >= 0) U.splice(i, 1); save(); render(true); } return; }
