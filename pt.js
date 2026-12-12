@@ -120,11 +120,11 @@
  let PR = null;
  function startPT(deck, mode) {
   const all = ITEMS().filter(q => q.d === deck);
-  let list = mode === 'bild' ? all.filter(q => q.img) : mode === 'erkl' ? all.filter(q => q.type === 'explain') : mode === 'rech' ? all.filter(q => q.type === 'num') : mode === 'fehler' ? all.filter(q => st().wrong[q.id]) : all;
+  let list = mode === 'bild' ? all.filter(q => q.img) : mode === 'erkl' ? all.filter(q => q.type === 'explain') : mode === 'rech' ? all.filter(q => q.type === 'num') : mode === 'mehr' ? all.filter(q => q.type === 'multi') : mode === 'fehler' ? all.filter(q => st().wrong[q.id]) : all;
   list = shuffle(list);
-  if (mode === 'mix') { const ex = list.filter(q => q.type === 'explain').slice(0, 3), nu = list.filter(q => q.type === 'num').slice(0, 4), im = list.filter(q => q.img && q.type === 'mc').slice(0, 6), mc = list.filter(q => q.type === 'mc' && !q.img).slice(0, 7); list = shuffle([...ex, ...nu, ...im, ...mc]); }
+  if (mode === 'mix') { const ex = list.filter(q => q.type === 'explain').slice(0, 3), nu = list.filter(q => q.type === 'num').slice(0, 4), im = list.filter(q => q.img && q.type === 'mc').slice(0, 6), mu = list.filter(q => q.type === 'multi').slice(0, 5), mc = list.filter(q => q.type === 'mc' && !q.img).slice(0, 7 + (nu.length ? 0 : 3)); list = shuffle([...ex, ...nu, ...im, ...mu, ...mc]); }
   else list = list.slice(0, mode === 'alle' ? 999 : 15);
-  PR = { deck, mode, list, i: 0, open: false, pts: 0, ans: '', res: null, picked: null, opts: null };
+  PR = { deck, mode, list, i: 0, open: false, pts: 0, ans: '', res: null, picked: null, opts: null, sel: [] };
  }
  const deVoices = () => { try { return speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de')); } catch (e) { return []; } };
  const vScore = v => (/natural|neural|online|premium|enhanced|wavenet|studio/i.test(v.name) ? 10 : 0) + (/google/i.test(v.name) ? 3 : 0) + (v.localService === false ? 2 : 0) + (/de-de/i.test(v.lang) ? 1 : 0);
@@ -155,7 +155,7 @@
   save(); render(true);
  }
  function next() {
-  PR.i++; PR.open = false; PR.ans = ''; PR.res = null; PR.picked = null; PR.opts = null; if (rec) rec.stop();
+  PR.i++; PR.open = false; PR.ans = ''; PR.res = null; PR.picked = null; PR.opts = null; PR.sel = []; if (rec) rec.stop();
   if (PR.i >= PR.list.length) { const D = st(); const g = (D.d[PR.deck] = D.d[PR.deck] || { runs: 0, best: 0 }); g.runs++; const pc = Math.round(PR.pts / PR.list.length * 100); g.best = Math.max(g.best, pc); save(); if (pc >= 80) A().confetti(); }
   render(true); window.scrollTo({ top: 0, behavior: 'smooth' });
  }
@@ -205,7 +205,7 @@
   const all = ITEMS().filter(q => q.d === id), c = t => all.filter(t).length, nw = all.filter(q => st().wrong[q.id]).length;
   const btn = (m, ic, t, n) => n ? `<button class="act" data-pt="start" data-m="${m}"><span aria-hidden="true">${ic}</span><b>${t}</b><span>${n} ${tx('Aufgaben', 'tasks')}</span></button>` : '';
   return `<p><a class="btn ghost" href="#pt">← ${tx('Alle Arbeiten', 'All tests')}</a></p><h1>${d.icon} ${d.t}</h1><p class="muted">${d.fach} · ${d.info || ''}</p>
-  ${EPS(id).length ? `<a class="podcta" href="#pt-${id}-hoeren"><span aria-hidden="true">🎧</span><b>${tx('Anhören – Podcast', 'Listen – podcast')}</b><span>${EPS(id).length} ${tx('Folgen', 'episodes')} · ${tx('erklärt alles zum Zuhören', 'explains everything')}</span></a>` : ''}<div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>${vidList(id)}`;
+  ${EPS(id).length ? `<a class="podcta" href="#pt-${id}-hoeren"><span aria-hidden="true">🎧</span><b>${tx('Anhören – Podcast', 'Listen – podcast')}</b><span>${EPS(id).length} ${tx('Folgen', 'episodes')} · ${tx('erklärt alles zum Zuhören', 'explains everything')}</span></a>` : ''}<div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('mehr', '☑️', tx('Mehrere richtig', 'Multiple answers'), c(q => q.type === 'multi'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>${vidList(id)}`;
  }
  function vRun() {
   const R = PR, d = DECKS().find(x => x.id === R.deck);
@@ -217,6 +217,12 @@
    body = `<div class="opts">${R.opts.map((o, k) => `<button class="opt ${R.open ? (o === q.a ? 'ok' : o === R.picked ? 'no' : '') : ''}" data-pt="pick" data-k="${k}" ${R.open ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>`;
    if (R.open) body += `<div class="ptfb ${R.picked === q.a ? 'good' : 'bad'}"><b>${R.picked === q.a ? tx('Richtig!', 'Correct!') : tx('Leider falsch.', 'Not quite.')}</b> ${R.picked === q.a ? '' : `${tx('Richtig ist', 'Correct is')}: <b>${esc(q.a)}</b>.`} ${q.why ? esc(q.why) : ''}</div>`;
   }
+  if (q.type === 'multi') {
+   R.opts = R.opts || shuffle([...q.a, ...q.w]); const isA = o => q.a.includes(o), on = o => R.sel.includes(o);
+   body = `<p class="muted small">☑️ ${tx('Mehrere Antworten können richtig sein – tippe alle richtigen an.', 'Several answers may be correct – tap all correct ones.')}</p><div class="opts">${R.opts.map((o, k) => `<button class="opt ${R.open ? (isA(o) ? (on(o) ? 'ok' : 'ok miss') : on(o) ? 'no' : '') : on(o) ? 'picked' : ''}" data-pt="tog" data-k="${k}" aria-pressed="${on(o)}" ${R.open ? 'disabled' : ''}>${R.open ? (isA(o) ? '✓ ' : on(o) ? '✗ ' : '') : on(o) ? '☑ ' : '☐ '}${esc(o)}${R.open && isA(o) && !on(o) ? ` <small>(${tx('vergessen', 'missed')})</small>` : ''}</button>`).join('')}</div>`;
+   if (!R.open) body += `<div class="row"><button class="btn pri" data-pt="mcheck">${tx('Prüfen', 'Check')}</button></div>`;
+   else { const ok = R.res && R.res.ok; body += `<div class="ptfb ${ok ? 'good' : 'bad'}"><b>${ok ? tx('Alles richtig!', 'All correct!') : tx('Nicht ganz.', 'Not quite.')}</b> ${tx('Richtig sind', 'Correct')}: <b>${q.a.map(esc).join(' · ')}</b>. ${q.why ? esc(q.why) : ''}</div>`; }
+  }
   if (q.type === 'explain') {
    if (!R.open) body = `<p class="muted small">${tx('Erklär es laut oder schreib es auf – in ganzen Sätzen. Die App prüft, ob die wichtigen Punkte vorkommen.', 'Explain aloud or type it – in full sentences. The app checks whether the key points appear.')}</p><textarea id="ptans" class="ptta" rows="5" placeholder="${tx('Deine Erklärung …', 'Your explanation …')}">${esc(R.ans)}</textarea><div class="row"><button class="btn" data-pt="mic">🎤 ${tx('Antwort sprechen', 'Speak answer')}</button><button class="btn pri" data-pt="check">${tx('Prüfen', 'Check')}</button><button class="btn ghost" data-pt="reveal">${tx('Lösung zeigen', 'Show answer')}</button></div>`;
    else body = `${R.ans ? `<p class="ptyour"><b>${tx('Deine Antwort', 'Your answer')}:</b> ${esc(R.ans)}</p>` : ''}<ul class="ptpts">${q.pts.map(([lab], k) => `<li class="${R.res && R.res.hits[k] ? 'hit' : 'miss'}">${R.res && R.res.hits[k] ? '✓' : '○'} ${esc(lab)}</li>`).join('')}</ul><div class="ptfb ${R.res && R.res.ok ? 'good' : 'bad'}">${R.res ? `<b>${R.res.hits.filter(Boolean).length} / ${q.pts.length} ${tx('Punkte genannt', 'points covered')}</b><br>` : ''}<b>${tx('Musterantwort', 'Model answer')}:</b> ${esc(q.model)}</div><button class="btn" data-pt="say" data-t="model">🔊 ${tx('Musterantwort vorlesen', 'Read model answer')}</button>`;
@@ -226,7 +232,7 @@
    else body = `<div class="ptfb ${R.res.ok ? 'good' : 'bad'}"><b>${R.res.ok ? tx('Richtig!', 'Correct!') : tx('Noch nicht.', 'Not yet.')}</b> ${tx('Lösung', 'Answer')}: <b>${String(q.ans).replace('.', ',')} ${esc(q.unit || '')}</b><br>${esc(q.steps || '')}</div>`;
   }
   return `<div class="ghead"><a class="btn ghost" href="#pt-${R.deck}">←</a><b>${d.icon} ${d.t}</b></div><div class="rprog">${bar(R.i / R.list.length * 100)}<span class="muted small">${R.i + 1}/${R.list.length}</span></div>
-  <div class="qcard big-q slide-in"><span class="lfbadge">${esc(d.t)}${q.sec ? ' · ' + esc(q.sec) : ''}${q.type === 'explain' ? ' · 🗣️' : q.type === 'num' ? ' · 🧮' : ''}</span>
+  <div class="qcard big-q slide-in"><span class="lfbadge">${esc(d.t)}${q.sec ? ' · ' + esc(q.sec) : ''}${q.type === 'explain' ? ' · 🗣️' : q.type === 'num' ? ' · 🧮' : q.type === 'multi' ? ' · ☑️ ' + tx('mehrere richtig', 'multiple') : ''}</span>
   <p class="qq">${esc(q.q)} <button class="ptspk" data-pt="say" data-t="q" aria-label="${tx('Frage vorlesen', 'Read question')}">🔊</button></p>${img(q)}${body}
   ${R.open ? `<div class="row"><button class="btn pri ptnext" data-pt="next">${R.i + 1 < R.list.length ? tx('Weiter', 'Next') : tx('Auswertung', 'Results')} →</button></div>` : ''}</div>`;
  }
@@ -319,10 +325,12 @@
   if (a === 'udel') { if (confirm(tx('Diese Prüfung löschen?', 'Delete this test?'))) { const U = ustore(), i = U.findIndex(x => x.id === b.dataset.id); if (i >= 0) U.splice(i, 1); save(); render(true); } return; }
   if (!PR) return; const q = PR.list[PR.i];
   if (a === 'pick' && !PR.open) { PR.picked = PR.opts[+b.dataset.k]; done(PR.picked === q.a); A().fx(PR.picked === q.a, b); }
+  if (a === 'tog' && !PR.open) { const o = PR.opts[+b.dataset.k], i = PR.sel.indexOf(o); if (i >= 0) PR.sel.splice(i, 1); else PR.sel.push(o); render(true); return; }
+  if (a === 'mcheck' && !PR.open) { if (!PR.sel.length) return; const ok = PR.sel.length === q.a.length && PR.sel.every(o => q.a.includes(o)); PR.res = { ok }; done(ok); A().fx(ok, b); return; }
   if (a === 'check') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : PR.ans; if (!String(PR.ans).trim()) { el && el.focus(); return; } check(); }
   if (a === 'reveal') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : ''; PR.res = null; done(false); }
   if (a === 'mic') listen(b);
-  if (a === 'say') sayPT(b.dataset.t === 'model' ? q.model : q.q + (q.type === 'mc' ? '. ' + (PR.opts || []).join('. ') : ''));
+  if (a === 'say') sayPT(b.dataset.t === 'model' ? q.model : q.q + (q.type === 'mc' || q.type === 'multi' ? '. ' + (PR.opts || []).join('. ') : ''));
   if (a === 'next') next();
   if (a === 'again') { startPT(PR.deck, PR.mode); render(true); }
  });
