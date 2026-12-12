@@ -152,7 +152,7 @@
   const q = PR.list[PR.i], D = st(); PR.open = true;
   if (ok) { PR.pts++; delete D.wrong[q.id]; A().S.ok = (A().S.ok || 0) + 1; A().addXP(q.type === 'mc' ? 3 : 6, document.querySelector('.ptnext')); }
   else D.wrong[q.id] = 1;
-  save(); render(true);
+  save(); render(true); const v = document.getElementById('view') || document.querySelector('main'); if (v) v.classList.add('noanim');
  }
  function next() {
   PR.i++; PR.open = false; PR.ans = ''; PR.res = null; PR.picked = null; PR.opts = null; PR.sel = []; if (rec) rec.stop();
@@ -289,7 +289,7 @@
   <p class="muted small">${tx('Tipp: Tippe auf einen Absatz, um dort weiterzuhören. Bildschirm bitte anlassen – bei gesperrtem Handy stoppt das Vorlesen im Browser.', 'Tip: tap a paragraph to jump there. Keep the screen on.')}</p></div>
   <h3>${tx('Alle Folgen', 'All episodes')}</h3><div class="podlist">${L.map((x, k) => `<button class="podep ${k === POD.e ? 'cur' : ''}" data-pt="pep" data-k="${k}"><span>${H[x.d + '|' + x.t] ? '✅' : k === POD.e ? '🎧' : '○'}</span><b>${k + 1}. ${esc(x.t)}</b><span class="muted small">~${min(x)} min</span></button>`).join('')}</div>${vidList(id)}`;
  }
- window.addEventListener('hashchange', () => { if (!/-hoeren$/.test(location.hash)) podStop(); });
+ window.addEventListener('hashchange', () => { const vv = document.getElementById('view'); if (vv) vv.classList.remove('noanim'); if (!/-hoeren$/.test(location.hash)) podStop(); });
  document.addEventListener('change', e => {
   if (!POD) return;
   if (e.target.id === 'podrate') { POD.rate = +e.target.value; st().rate = POD.rate; save(); if (POD.playing) podPlay(true); }
@@ -313,7 +313,7 @@
   const rec = { fach: g('fach'), date: g('date'), std: g('std'), lehrer: g('lehrer'), thema: g('thema'), note: g('note'), mat: g('mat'), deck: g('deck') };
   if (!rec.fach || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) return;
   const U = ustore(); if (EDIT) { const u = U.find(x => x.id === EDIT); if (u) Object.assign(u, rec); EDIT = null; } else U.push(Object.assign({ id: Date.now().toString(36) }, rec));
-  save(); render(true);
+  save(); render(true); const v = document.getElementById('view') || document.querySelector('main'); if (v) v.classList.add('noanim');
  });
  document.addEventListener('input', e => { if (e.target.id === 'ptans' && PR) PR.ans = e.target.value; });
  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ptans' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-pt="check"]')?.click(); } });
@@ -325,13 +325,13 @@
   if (a === 'udel') { if (confirm(tx('Diese Prüfung löschen?', 'Delete this test?'))) { const U = ustore(), i = U.findIndex(x => x.id === b.dataset.id); if (i >= 0) U.splice(i, 1); save(); render(true); } return; }
   if (!PR) return; const q = PR.list[PR.i];
   if (a === 'pick' && !PR.open) { PR.picked = PR.opts[+b.dataset.k]; done(PR.picked === q.a); A().fx(PR.picked === q.a, b); }
-  if (a === 'tog' && !PR.open) { const o = PR.opts[+b.dataset.k], i = PR.sel.indexOf(o); if (i >= 0) PR.sel.splice(i, 1); else PR.sel.push(o); render(true); return; }
+  if (a === 'tog' && !PR.open) { const o = PR.opts[+b.dataset.k], i = PR.sel.indexOf(o), on = i < 0; if (on) PR.sel.push(o); else PR.sel.splice(i, 1); b.classList.toggle('picked', on); b.setAttribute('aria-pressed', on); b.firstChild.nodeValue = (on ? '☑ ' : '☐ ') + b.firstChild.nodeValue.slice(2); return; }
   if (a === 'mcheck' && !PR.open) { if (!PR.sel.length) return; const ok = PR.sel.length === q.a.length && PR.sel.every(o => q.a.includes(o)); PR.res = { ok }; done(ok); A().fx(ok, b); return; }
   if (a === 'check') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : PR.ans; if (!String(PR.ans).trim()) { el && el.focus(); return; } check(); }
   if (a === 'reveal') { const el = document.getElementById('ptans'); PR.ans = el ? el.value : ''; PR.res = null; done(false); }
   if (a === 'mic') listen(b);
   if (a === 'say') sayPT(b.dataset.t === 'model' ? q.model : q.q + (q.type === 'mc' || q.type === 'multi' ? '. ' + (PR.opts || []).join('. ') : ''));
-  if (a === 'next') next();
+  if (a === 'next') { const v = document.getElementById('view'); if (v) v.classList.remove('noanim'); next(); }
   if (a === 'again') { startPT(PR.deck, PR.mode); render(true); }
  });
 })();
