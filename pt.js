@@ -120,10 +120,10 @@
  let PR = null;
  function startPT(deck, mode) {
   const all = ITEMS().filter(q => q.d === deck);
-  let list = mode === 'bild' ? all.filter(q => q.img) : mode === 'erkl' ? all.filter(q => q.type === 'explain') : mode === 'rech' ? all.filter(q => q.type === 'num') : mode === 'mehr' ? all.filter(q => q.type === 'multi') : mode === 'fehler' ? all.filter(q => st().wrong[q.id]) : all;
+  let list = mode === 'bild' ? all.filter(q => q.img) : mode === 'erkl' ? all.filter(q => q.type === 'explain') : mode === 'rech' ? all.filter(q => q.type === 'num') : mode === 'mehr' ? [...shuffle(all.filter(q => q.type === 'multi')).slice(0, 10), ...shuffle(all.filter(q => q.type === 'mc')).slice(0, 10).map(q => ({ ...q, type: 'multi', a: [q.a], w: q.w }))] : mode === 'fehler' ? all.filter(q => st().wrong[q.id]) : all;
   list = shuffle(list);
-  if (mode === 'mix') { const ex = list.filter(q => q.type === 'explain').slice(0, 3), nu = list.filter(q => q.type === 'num').slice(0, 4), im = list.filter(q => q.img && q.type === 'mc').slice(0, 6), mu = list.filter(q => q.type === 'multi').slice(0, 5), mc = list.filter(q => q.type === 'mc' && !q.img).slice(0, 7 + (nu.length ? 0 : 3)); list = shuffle([...ex, ...nu, ...im, ...mu, ...mc]); }
-  else list = list.slice(0, mode === 'alle' ? 999 : 15);
+  if (mode === 'mix') { const ex = list.filter(q => q.type === 'explain').slice(0, 3), nu = list.filter(q => q.type === 'num').slice(0, 4), im = list.filter(q => q.img && q.type === 'mc').slice(0, 6), mu = list.filter(q => q.type === 'multi').slice(0, 7), mc = list.filter(q => q.type === 'mc' && !q.img).slice(0, 5 + (nu.length ? 0 : 3)); list = shuffle([...ex, ...nu, ...im, ...mu, ...mc]); }
+  else list = shuffle(list).slice(0, mode === 'alle' ? 999 : mode === 'mehr' ? 20 : 15);
   PR = { deck, mode, list, i: 0, open: false, pts: 0, ans: '', res: null, picked: null, opts: null, sel: [] };
  }
  const deVoices = () => { try { return speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de')); } catch (e) { return []; } };
@@ -205,7 +205,7 @@
   const all = ITEMS().filter(q => q.d === id), c = t => all.filter(t).length, nw = all.filter(q => st().wrong[q.id]).length;
   const btn = (m, ic, t, n) => n ? `<button class="act" data-pt="start" data-m="${m}"><span aria-hidden="true">${ic}</span><b>${t}</b><span>${n} ${tx('Aufgaben', 'tasks')}</span></button>` : '';
   return `<p><a class="btn ghost" href="#pt">← ${tx('Alle Arbeiten', 'All tests')}</a></p><h1>${d.icon} ${d.t}</h1><p class="muted">${d.fach} · ${d.info || ''}</p>
-  ${EPS(id).length ? `<a class="podcta" href="#pt-${id}-hoeren"><span aria-hidden="true">🎧</span><b>${tx('Anhören – Podcast', 'Listen – podcast')}</b><span>${EPS(id).length} ${tx('Folgen', 'episodes')} · ${tx('erklärt alles zum Zuhören', 'explains everything')}</span></a>` : ''}<div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('mehr', '☑️', tx('Mehrere richtig', 'Multiple answers'), c(q => q.type === 'multi'))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>${vidList(id)}`;
+  ${EPS(id).length ? `<a class="podcta" href="#pt-${id}-hoeren"><span aria-hidden="true">🎧</span><b>${tx('Anhören – Podcast', 'Listen – podcast')}</b><span>${EPS(id).length} ${tx('Folgen', 'episodes')} · ${tx('erklärt alles zum Zuhören', 'explains everything')}</span></a>` : ''}<div class="actions">${btn('mix', '🎲', tx('Gemischte Runde', 'Mixed round'), Math.min(20, all.length))}${btn('bild', '🖼️', tx('Bildfragen', 'Picture questions'), c(q => q.img))}${btn('erkl', '🗣️', tx('Erklären & Sprechen', 'Explain & speak'), c(q => q.type === 'explain'))}${btn('mehr', '☑️', tx('Ankreuzen gemischt – eine oder mehrere richtig', 'Mixed: one or more correct'), Math.min(20, c(q => q.type === 'multi' || q.type === 'mc')))}${btn('rech', '🧮', tx('Rechnen', 'Calculate'), c(q => q.type === 'num'))}${btn('alle', '📚', tx('Alle Aufgaben', 'All tasks'), all.length)}${btn('fehler', '🔁', tx('Fehler wiederholen', 'Repeat mistakes'), nw)}</div>${vidList(id)}`;
  }
  function vRun() {
   const R = PR, d = DECKS().find(x => x.id === R.deck);
@@ -219,7 +219,7 @@
   }
   if (q.type === 'multi') {
    R.opts = R.opts || shuffle([...q.a, ...q.w]); const isA = o => q.a.includes(o), on = o => R.sel.includes(o);
-   body = `<p class="muted small">☑️ ${tx('Mehrere Antworten können richtig sein – tippe alle richtigen an.', 'Several answers may be correct – tap all correct ones.')}</p><div class="opts">${R.opts.map((o, k) => `<button class="opt ${R.open ? (isA(o) ? (on(o) ? 'ok' : 'ok miss') : on(o) ? 'no' : '') : on(o) ? 'picked' : ''}" data-pt="tog" data-k="${k}" aria-pressed="${on(o)}" ${R.open ? 'disabled' : ''}>${R.open ? (isA(o) ? '✓ ' : on(o) ? '✗ ' : '') : on(o) ? '☑ ' : '☐ '}${esc(o)}${R.open && isA(o) && !on(o) ? ` <small>(${tx('vergessen', 'missed')})</small>` : ''}</button>`).join('')}</div>`;
+   body = `<p class="muted small">☑️ ${tx('Eine oder mehrere Antworten können richtig sein – tippe alle richtigen an.', 'One or more answers may be correct – tap all correct ones.')}</p><div class="opts">${R.opts.map((o, k) => `<button class="opt ${R.open ? (isA(o) ? (on(o) ? 'ok' : 'ok miss') : on(o) ? 'no' : '') : on(o) ? 'picked' : ''}" data-pt="tog" data-k="${k}" aria-pressed="${on(o)}" ${R.open ? 'disabled' : ''}>${R.open ? (isA(o) ? '✓ ' : on(o) ? '✗ ' : '') : on(o) ? '☑ ' : '☐ '}${esc(o)}${R.open && isA(o) && !on(o) ? ` <small>(${tx('vergessen', 'missed')})</small>` : ''}</button>`).join('')}</div>`;
    if (!R.open) body += `<div class="row"><button class="btn pri" data-pt="mcheck">${tx('Prüfen', 'Check')}</button></div>`;
    else { const ok = R.res && R.res.ok; body += `<div class="ptfb ${ok ? 'good' : 'bad'}"><b>${ok ? tx('Alles richtig!', 'All correct!') : tx('Nicht ganz.', 'Not quite.')}</b> ${tx('Richtig sind', 'Correct')}: <b>${q.a.map(esc).join(' · ')}</b>. ${q.why ? esc(q.why) : ''}</div>`; }
   }
@@ -232,7 +232,7 @@
    else body = `<div class="ptfb ${R.res.ok ? 'good' : 'bad'}"><b>${R.res.ok ? tx('Richtig!', 'Correct!') : tx('Noch nicht.', 'Not yet.')}</b> ${tx('Lösung', 'Answer')}: <b>${String(q.ans).replace('.', ',')} ${esc(q.unit || '')}</b><br>${esc(q.steps || '')}</div>`;
   }
   return `<div class="ghead"><a class="btn ghost" href="#pt-${R.deck}">←</a><b>${d.icon} ${d.t}</b></div><div class="rprog">${bar(R.i / R.list.length * 100)}<span class="muted small">${R.i + 1}/${R.list.length}</span></div>
-  <div class="qcard big-q slide-in"><span class="lfbadge">${esc(d.t)}${q.sec ? ' · ' + esc(q.sec) : ''}${q.type === 'explain' ? ' · 🗣️' : q.type === 'num' ? ' · 🧮' : q.type === 'multi' ? ' · ☑️ ' + tx('mehrere richtig', 'multiple') : ''}</span>
+  <div class="qcard big-q slide-in"><span class="lfbadge">${esc(d.t)}${q.sec ? ' · ' + esc(q.sec) : ''}${q.type === 'explain' ? ' · 🗣️' : q.type === 'num' ? ' · 🧮' : q.type === 'multi' ? ' · ☑️ ' + tx('ankreuzen', 'tick') : ''}</span>
   <p class="qq">${esc(q.q)} <button class="ptspk" data-pt="say" data-t="q" aria-label="${tx('Frage vorlesen', 'Read question')}">🔊</button></p>${img(q)}${body}
   ${R.open ? `<div class="row"><button class="btn pri ptnext" data-pt="next">${R.i + 1 < R.list.length ? tx('Weiter', 'Next') : tx('Auswertung', 'Results')} →</button></div>` : ''}</div>`;
  }
