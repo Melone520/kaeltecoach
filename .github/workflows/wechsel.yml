@@ -6,16 +6,12 @@ jobs:
   wechsel:
     if: github.repository == 'Melone520/kaeltecoach' && github.ref == 'refs/heads/main' && github.event.repository.private
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - name: Geprüften Betahinweis als neuen Anfang setzen
+      - name: Nur Beta-Hinweis behalten, Historie erhalten
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = af42418e5421d820f50d9e2e653f9a5734a9b684
-          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/wechsel.yml
           echo '75455c84a26d07c2b380a21b6e4a5b8c8af1be2cc916886271c0dc0ca4760f8a  index.html' | sha256sum -c -
           cmp index.html 404.html
           echo '46dbdea8cf15e5ec520d4dd79dd698f3d2d5cc56b94014f5841487b9c387ab91  sw.js' | sha256sum -c -
@@ -24,5 +20,5 @@ jobs:
           git read-tree --empty
           git add -- index.html 404.html sw.js .nojekyll .github/workflows/wechsel.yml
           tree=$(git write-tree)
-          root=$(git commit-tree "$tree" -m "KälteCoach Betatest")
-          git push --force-with-lease=refs/heads/main:$GITHUB_SHA origin "$root:refs/heads/main"
+          commit=$(git commit-tree "$tree" -p "$GITHUB_SHA" -m "Alte App deaktivieren: nur Betahinweis")
+          git push origin "$commit:refs/heads/main"
