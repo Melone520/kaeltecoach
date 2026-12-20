@@ -1,0 +1,29 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>KälteCoach · Neue Beta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 20%,#123b61,transparent 65%),#061322;color:#f7fbff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,470px);border:1px solid #30506c;background:linear-gradient(165deg,#112c47,#0b1c2f 68%);border-radius:26px;box-shadow:0 28px 80px #0207116e;text-align:center;padding:clamp(20px,5vw,36px)}
+header{display:flex;align-items:center;justify-content:space-between;font-size:19px;letter-spacing:-.6px;font-weight:800}small{font-size:10px;color:#79e7dc;background:#083737;border:1px solid #1e6868;padding:5px 10px;border-radius:20px;letter-spacing:1.6px}
+figure{margin:22px auto 16px;background:repeating-radial-gradient(circle,#63cbff22 0px,transparent 2px 22px);display:grid;place-items:center;height:126px;mask-image:linear-gradient(90deg,transparent,black 30% 70%,transparent)}
+figure svg{width:102px;filter:drop-shadow(0 6px 15px #168ada55);transform:rotate(-6deg)}
+h1{font-size:clamp(27px,6.8vw,40px);line-height:1.09;letter-spacing:-.045em;margin:10px 0 16px}span{color:#7dcfff}p{color:#bdd0e2;margin:0 auto 22px;max-width:35ch}a{display:block;width:100%;padding:14px 6px;border-radius:13px;font:700 15px system-ui;cursor:pointer}a{background:#80d2ff;color:#05233d;text-decoration:none}</style><main><header>KälteCoach<small>BETA</small></header><figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0f5fa8"/>
+<g transform="translate(56,64) scale(4)">
+<path d="M50,6 V16" stroke="#fff" stroke-width="3"/><g transform="translate(50,6)" stroke="#9fd3ff" stroke-width="2.4" stroke-linecap="round"><path d="M0,-6 V6 M-5.2,-3 L5.2,3 M-5.2,3 L5.2,-3"/></g>
+<rect x="14" y="18" width="72" height="56" rx="18" fill="#e9f3fb" stroke="#0b2a44" stroke-width="3"/>
+<rect x="8" y="38" width="7" height="16" rx="3" fill="#9fd3ff"/><rect x="85" y="38" width="7" height="16" rx="3" fill="#9fd3ff"/>
+<g transform="translate(35,44)"><circle r="11" fill="#fff" stroke="#0b2a44" stroke-width="2.5"/><path d="M0,0 L5,-6" stroke="#d6452f" stroke-width="2.4" stroke-linecap="round"/><circle r="2" fill="#0b2a44"/></g>
+<g transform="translate(65,44)"><circle r="11" fill="#fff" stroke="#0b2a44" stroke-width="2.5"/><path d="M0,0 L5,-6" stroke="#d6452f" stroke-width="2.4" stroke-linecap="round"/><circle r="2" fill="#0b2a44"/></g>
+<path d="M40,63 Q50,70 60,63" fill="none" stroke="#0b2a44" stroke-width="3" stroke-linecap="round"/>
+<rect x="30" y="76" width="40" height="18" rx="7" fill="#2b8be0" stroke="#0b2a44" stroke-width="3"/>
+<g transform="translate(50,85)" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M0,-6 V6 M-5.2,-3 L5.2,3 M-5.2,3 L5.2,-3"/></g></g></svg>
+</figure>
+<h1>Der neue <span>KälteCoach</span><br>ist da.</h1>
+<p>Die bisherige Testversion ist beendet. Teste die neue App von Anfang an mit uns.</p>
+<a id="go" href="https://keltecoach.de/">Für den Betatest bewerben &nbsp; →</a>
+<p style="font-size:14px;margin:18px auto 0">keltecoach.de</p>
+</main><script>
+if(location.pathname.startsWith('/kaeltecoach/') && 'serviceWorker' in navigator){
+navigator.serviceWorker.register('/kaeltecoach/sw.js',{scope:'/kaeltecoach/',updateViaCache:'none'}).then(reg=>{
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})
+}).catch(()=>{})
+}
+</script></html>
